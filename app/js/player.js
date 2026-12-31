@@ -11,6 +11,7 @@
     var apiReady = false;   // terminó de cargar la IFrame API
     var mode = '';          // 'video' o 'channel'
     var pending = null;     // última orden recibida antes de estar listo
+    var recorded = false;   // lo que se ve es un video grabado, no una transmisión
     var autoMuted = false;
     var wantPause = false;  // la pausa la pidió el usuario
     var kick = null;
@@ -63,6 +64,7 @@
             autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1,
             iv_load_policy: 3, hl: 'es', origin: location.origin
         };
+        if (cmd.start) vars.start = cmd.start;
         if (cmd.channel) {
             // Plan B cuando el servicio local no responde: YouTube elige la señal del canal.
             var query = Object.keys(vars).map(function (k) { return k + '=' + encodeURIComponent(vars[k]); }).join('&');
@@ -84,7 +86,7 @@
         if (cmd.channel || mode !== 'video' || !player) return rebuild(cmd);
         if (!ready) { pending = cmd; return; }
 
-        player.loadVideoById(cmd.video);
+        player.loadVideoById({ videoId: cmd.video, startSeconds: cmd.start });
         // Algunas TVs dejan el video cargado sin partir.
         clearTimeout(kick);
         kick = setTimeout(function () {
@@ -110,15 +112,20 @@
             for (var k in callbacks) on[k] = callbacks[k];
             loadApi();
         },
-        load: function (videoId) { run({ video: videoId }); },
-        loadChannel: function (channelId) { run({ channel: channelId }); },
+        load: function (videoId) { recorded = false; run({ video: videoId }); },
+        // Un video grabado parte desde el segundo indicado y al reanudarlo sigue donde quedó.
+        loadRecorded: function (videoId, start) { recorded = true; run({ video: videoId, start: start || 0 }); },
+        loadChannel: function (channelId) { recorded = false; run({ channel: channelId }); },
+        position: function () {
+            try { return Math.floor(player.getCurrentTime()) || 0; } catch (e) { return 0; }
+        },
         stop: function () { clearTimeout(kick); run({ stop: true }); },
         toggle: function () {
             if (!ready) return;
             if (player.getPlayerState() === 1) return TL.player.pause();
             wantPause = false;
-            // Al reanudar, volver al presente y no a donde quedó la pausa.
-            try { player.seekTo(player.getDuration(), true); } catch (e) { }
+            // Al reanudar un live, volver al presente y no a donde quedó la pausa.
+            if (!recorded) try { player.seekTo(player.getDuration(), true); } catch (e) { }
             player.playVideo();
         },
         play: function () { if (ready && player.getPlayerState() !== 1) TL.player.toggle(); },

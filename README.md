@@ -14,10 +14,10 @@ Zapping de canales en vivo de YouTube en una TV Samsung, con el control remoto. 
 | Verde | Busca canales en vivo |
 | Amarillo | Agrega el canal a una lista propia |
 | Azul | Vuelve al canal anterior |
-| Play/Pausa | Pausa; al reanudar vuelve al vivo |
+| Play/Pausa | Pausa; al reanudar vuelve al vivo, o sigue donde quedó si es un video grabado |
 | Volver | Cierra lo que esté abierto, o pregunta si quieres salir |
 
-En la guía, ▶ sobre un canal abre sus opciones: favoritos, agregar a otra lista, reordenar o quitar.
+En la guía, ▶ sobre un canal abre sus opciones: elegir episodio, favoritos, agregar a otra lista, reordenar o quitar.
 
 ## Instalar en la TV
 
@@ -46,9 +46,15 @@ Para actualizar, sube el número de `version` en `package.json`, genera el paque
 
 ## Listas incluidas
 
-Chile, Cámaras de Chile, Noticias en español, Noticias en inglés, Música 24/7, Naturaleza y espacio, Ciudades y trenes.
+- **Chile:** Chile, Radios de Chile, Streaming de Chile, Podcasts de Chile, Regiones y Congreso, Cámaras de Chile.
+- **Entretención:** Películas y TV, Documentales, Dibujos animados, Humor, Deportes y motores, Cocina.
+- **Noticias:** en español y en inglés.
+- **Música y ambiente:** Música 24/7, Música en español, Para relajarse.
+- **Mundo:** Mascotas y animales, Naturaleza y espacio, Ciudades y trenes, Fe.
 
 Están en [app/js/channels.js](app/js/channels.js). Cada canal es una línea con su nombre y su ID de YouTube. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se elige la que tiene más espectadores, o la que calce con el texto `m`.
+
+Los podcasts y otros canales que transmiten poco llevan `r`: si no están en vivo, se ve su último video de al menos `r` minutos, marcado como **Grabado**, y al terminar sigue el anterior. Los que no llevan `r` se saltan mientras no transmiten.
 
 Las listas propias y los favoritos se crean desde la TV y quedan guardados en ella.
 
@@ -78,7 +84,7 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
 | `app/js/store.js` | Favoritos y listas propias |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
-| `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono y servidor de la página |
+| `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |
 | `tools/build-wgt.ps1` | Genera `dist/TubeLive.wgt` |
 | `tools/dev-server.ps1` | Reemplaza a TizenBrew para probar en el computador |
 

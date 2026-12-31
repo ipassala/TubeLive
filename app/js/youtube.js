@@ -8,6 +8,7 @@
 
     var API = 'http://127.0.0.1:8099';
     var STREAMS_TAB = 'EgdzdHJlYW1z8gYECgJ6AA=='; // pestaña "En directo" de un canal
+    var VIDEOS_TAB = 'EgZ2aWRlb3PyBgQKAjoA';      // pestaña "Vídeos" de un canal
     var ONLY_LIVE = 'EgJAAQ==';                   // filtro "En directo" de la búsqueda
 
     // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
@@ -120,7 +121,48 @@
             .sort(function (a, b) { return b.viewers - a.viewers; });
     }
 
-    // cb(err, { name, avatar, lives: [{id, title, viewers}] }) con los lives de mayor a menor audiencia.
+    // "1:16:59" -> 77 minutos. Lo que está en vivo o por estrenarse no trae duración.
+    function parseMinutes(text) {
+        if (!/^\d+(:\d\d){1,2}$/.test(text || '')) return 0;
+        var seconds = text.split(':').reduce(function (sum, p) { return sum * 60 + parseInt(p, 10); }, 0);
+        return Math.round(seconds / 60);
+    }
+
+    // "Emitido hace 19 horas" -> 19, "hace 2 días" -> 48
+    var HOURS = { segundo: 0, minuto: 1 / 60, hora: 1, 'día': 24, semana: 168, mes: 730, 'año': 8760 };
+    function parseAge(text) {
+        var m = /hace (\d+|una?) (segundo|minuto|hora|día|semana|mes|año)/i.exec(text || '');
+        return m ? (parseInt(m[1], 10) || 1) * HOURS[m[2].toLowerCase()] : Infinity;
+    }
+
+    // Videos grabados de una pestaña del canal, incluidas las transmisiones que ya terminaron.
+    function parseEpisodes(data) {
+        return find(data, 'lockupViewModel', []).map(function (v) {
+            var minutes = 0, when = '';
+            find(v.contentImage, 'thumbnailBadgeViewModel', []).forEach(function (b) {
+                minutes = minutes || parseMinutes(textOf(b.text));
+            });
+            var meta = (v.metadata || {}).lockupMetadataViewModel || {};
+            find(meta.metadata, 'metadataParts', []).forEach(function (row) {
+                row.forEach(function (p) {
+                    var m = /hace .+/i.exec(textOf(p.text));
+                    if (m) when = m[0];
+                });
+            });
+            return { id: v.contentId, title: textOf(meta.title), minutes: minutes, when: when, age: parseAge(when) };
+        }).filter(function (e) { return e.id && e.minutes; });
+    }
+
+    // cb(err, [{id, title, minutes, when, age}]) con los últimos videos subidos por el canal.
+    function videos(channelId, cb) {
+        call('browse', { browseId: channelId, params: VIDEOS_TAB }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, parseEpisodes(data));
+        });
+    }
+
+    // cb(err, { name, avatar, lives: [{id, title, viewers}], past }) con los lives de mayor a menor
+    // audiencia. past son las transmisiones terminadas, en el formato de videos().
     function channel(channelId, cb) {
         call('browse', { browseId: channelId, params: STREAMS_TAB }, function (err, data) {
             if (err) return cb(err);
@@ -129,7 +171,8 @@
             cb(null, {
                 name: meta.title || '',
                 avatar: thumbs.length ? thumbs[0].url.replace(/=s\d+/, '=s176') : '',
-                lives: parseLives(data)
+                lives: parseLives(data),
+                past: parseEpisodes(data)
             });
         });
     }
@@ -210,9 +253,11 @@
 
     TL.yt = {
         channel: channel,
+        videos: videos,
         search: search,
         pick: pick,
         parseViewers: parseViewers,
-        thumb: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720_live.jpg'; }
+        thumb: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720_live.jpg'; },
+        still: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720.jpg'; }
     };
 })();

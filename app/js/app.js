@@ -28,6 +28,9 @@
         prev: null,                 // canal anterior {listId, i, entry}
         token: 0,                   // identifica el último cambio de canal
         videoId: '',                // video pedido al reproductor; vacío mientras se cambia de canal
+        rec: null,                  // episodio grabado que se está viendo, si no es una transmisión
+        want: null,                 // episodio que el usuario eligió a mano
+        started: '',                // último video que efectivamente empezó a verse
         byChannel: false,           // la señal la eligió YouTube, sin pasar por el servicio local
         tries: 0,
         paused: false
@@ -53,7 +56,7 @@
 
     // ------------------------------------------- qué transmite cada canal
 
-    var cache = store.loadCache();  // channelId -> {ts, name, avatar, lives}
+    var cache = store.loadCache();  // channelId -> {ts, name, avatar, lives, past}
     var blocked = {};               // videos que su dueño no deja ver fuera de YouTube
     var waiting = {};               // channelId -> callbacks de la consulta en curso
     var queue = [];
@@ -65,12 +68,49 @@
         var c = cache[entry.c];
         return c ? yt.pick(c.lives, entry, blocked) : null;
     }
-    // unknown | live | offline | blocked
+    // unknown | live | recorded | offline | blocked
     function status(entry) {
         var c = cache[entry.c];
         if (!c || age(entry.c) > 3 * FRESH) return 'unknown';
         if (liveOf(entry)) return 'live';
+        if (entry.r && (!uploadsKnown(entry) || nextEpisode(entry))) return 'recorded';
         return c.lives.length ? 'blocked' : 'offline';
+    }
+
+    // Episodios grabados, para los canales con "r" cuando no están en vivo.
+    var uploads = {};               // channelId -> {until, failed, list}
+    var asking = {};                // channelId -> callbacks de la consulta en curso
+    var done = {};                  // episodios vistos hasta el final
+    var resume = {};                // videoId -> segundo donde quedó
+
+    function episodesOf(entry) {
+        var past = (cache[entry.c] || {}).past || [];
+        return past.concat((uploads[entry.c] || { list: [] }).list).filter(function (e) {
+            return e.minutes >= entry.r && !blocked[e.id];
+        }).map(function (e, i) { return { e: e, i: i }; }).sort(function (a, b) {
+            return a.e.age - b.e.age || a.i - b.i;
+        }).map(function (x) { return x.e; });
+    }
+    // El más nuevo que no se ha terminado de ver.
+    function nextEpisode(entry) {
+        var all = episodesOf(entry);
+        return all.filter(function (e) { return !done[e.id]; })[0] || all[0] || null;
+    }
+    function uploadsKnown(entry) { return !!uploads[entry.c] && !uploads[entry.c].failed; }
+    function loadEpisodes(entry, cb) {
+        var id = entry.c, u = uploads[id];
+        if (u && Date.now() < u.until) return cb();
+        if (asking[id]) return asking[id].push(cb);
+        asking[id] = [cb];
+        yt.videos(id, function (err, list) {
+            uploads[id] = {
+                until: Date.now() + (err ? MINUTE : 60 * MINUTE),
+                failed: !!err, list: list || (u ? u.list : [])
+            };
+            var cbs = asking[id];
+            delete asking[id];
+            cbs.forEach(function (f) { f(); });
+        });
     }
 
     function refresh(channelId, urgent, cb) {
@@ -102,7 +142,7 @@
             if (!err) {
                 cache[channelId] = {
                     ts: Date.now(), name: info.name, avatar: info.avatar,
-                    lives: info.lives.slice(0, 30)
+                    lives: info.lives.slice(0, 30), past: info.past.slice(0, 12)
                 };
                 clearTimeout(saveTimer);
                 saveTimer = setTimeout(function () { store.saveCache(cache); }, 1500);
@@ -125,16 +165,28 @@
         }
     }
 
-    function preloadThumb(entry) {
-        var live = entry && liveOf(entry);
-        if (live) new Image().src = yt.thumb(live.id);
+    // Imagen de lo que se verá al sintonizar el canal.
+    function preview(entry) {
+        var live = liveOf(entry);
+        if (live) return yt.thumb(live.id);
+        var ep = status(entry) === 'recorded' && uploadsKnown(entry) && nextEpisode(entry);
+        return ep ? yt.still(ep.id) : '';
+    }
+    function preload(entry) {
+        function image() {
+            var url = preview(entry);
+            if (url) new Image().src = url;
+        }
+        if (status(entry) === 'recorded') loadEpisodes(entry, image); else image();
     }
 
     // ---------------------------------------------------------- sintonizar
 
     var loadTimer = null, retryTimer = null, posterTimer = null, lastZap = 0;
 
-    function tune(entry, listId, i) {
+    function tune(entry, listId, i, episode) {
+        // Solo si alcanzó a partir: antes, la posición sigue siendo la del canal anterior.
+        if (S.rec && S.started === S.rec.id && !done[S.rec.id]) resume[S.rec.id] = player.position();
         if (S.cur && !(store.same(S.cur, entry) && S.listId === listId)) {
             S.prev = { entry: S.cur, listId: S.listId, i: S.i };
         }
@@ -148,6 +200,8 @@
         S.tries = 0;
         S.paused = false;
         S.videoId = '';
+        S.rec = null;
+        S.want = episode || null;
         S.byChannel = false;
         TL.zapStart = Date.now();
 
@@ -169,8 +223,12 @@
         if (token !== S.token) return;
         var entry = S.cur;
         var live = liveOf(entry);
-        if (live && age(entry.c) < FRESH) {
+        if (S.want) {
+            playEpisode(S.want);
+        } else if (live && age(entry.c) < FRESH) {
             playLive(live);
+        } else if (status(entry) === 'recorded' && age(entry.c) < FRESH) {
+            playRecorded(token);
         } else {
             refresh(entry.c, true, function (err) {
                 if (token !== S.token) return;
@@ -181,21 +239,43 @@
                     showOsd(true);
                     return player.loadChannel(entry.c);
                 }
-                noSignal();
+                playRecorded(token);
             });
         }
         warmList(currentList(), S.i);
     }
 
     function playLive(live) {
+        S.rec = null;
         S.videoId = live.id;
         player.load(live.id);
+        showOsd(true);
+    }
+
+    // El canal no está en vivo: poner su último episodio, si la lista lo permite.
+    function playRecorded(token) {
+        var entry = S.cur;
+        if (!entry.r) return noSignal();
+        loadEpisodes(entry, function () {
+            if (token !== S.token) return;
+            var ep = nextEpisode(entry);
+            if (ep) playEpisode(ep); else noSignal();
+        });
+    }
+
+    function playEpisode(ep) {
+        S.rec = ep;
+        S.videoId = ep.id;
+        delete done[ep.id];
+        if (!S.want) $('poster').style.backgroundImage = 'url(' + yt.still(ep.id) + ')';
+        player.loadRecorded(ep.id, resume[ep.id]);
         showOsd(true);
     }
 
     function noSignal() {
         var entry = S.cur;
         S.videoId = '';
+        S.rec = null;
         player.stop();
         hidePoster();
         if (S.byChannel) {
@@ -225,7 +305,7 @@
 
     // Los canales chilenos abren una transmisión nueva por programa: si la actual terminó, pasar a la siguiente.
     function followChannel() {
-        if (!S.cur || !S.videoId || S.paused) return;
+        if (!S.cur || !S.videoId || S.paused || S.rec) return;
         var token = S.token, watching = S.videoId;
         refresh(S.cur.c, false, function (err) {
             if (err || token !== S.token || S.videoId !== watching) return;
@@ -312,19 +392,21 @@
         if (!entry) return;
         var list = currentList();
         var inList = list.channels[S.i] && store.same(list.channels[S.i], entry);
-        var live = liveOf(entry);
+        var live = S.rec || S.want ? null : liveOf(entry);
         var meta = [];
         if (S.paused) meta.push('<b class="tag">Pausa</b>');
         else if (live) meta.push('<b class="tag on-air">En vivo</b>');
+        else if (S.rec) meta.push('<b class="tag">Grabado</b>');
         meta.push(esc(inList ? list.name : 'Búsqueda'));
         if (live && live.viewers) meta.push(viewers(live.viewers));
+        if (S.rec && S.rec.when) meta.push(esc(S.rec.when));
         if (store.has(store.FAV, entry)) meta.push('En favoritos');
 
         $('osd-num').textContent = inList ? S.i + 1 : '';
         $('osd-meta').innerHTML = meta.join('<i></i>');
         $('osd-name').innerHTML = logo(entry) + '<span>' + esc(entry.n) + '</span>';
         var tuning = !S.videoId && !S.byChannel && $('notice').classList.contains('hidden');
-        $('osd-title').textContent = live ? live.title : tuning ? 'Sintonizando…' : '';
+        $('osd-title').textContent = live ? live.title : S.rec ? S.rec.title : tuning ? 'Sintonizando…' : '';
 
         var n = list.channels.length;
         var near = '';
@@ -350,9 +432,9 @@
     }
 
     function showPoster(entry) {
-        var live = liveOf(entry);
+        var url = S.want ? yt.still(S.want.id) : preview(entry);
         var el = $('poster');
-        el.style.backgroundImage = live ? 'url(' + yt.thumb(live.id) + ')' : 'none';
+        el.style.backgroundImage = url ? 'url(' + url + ')' : 'none';
         el.classList.add('on');
         clearTimeout(posterTimer);
         // Si YouTube muestra otra cosa antes del canal (un aviso, por ejemplo), no hay que taparla.
@@ -483,22 +565,42 @@
             }
             var st = status(row.entry), live = liveOf(row.entry);
             var tuned = S.cur && list.id === S.listId && row.i === S.i;
+            var ep = st === 'recorded' && uploadsKnown(row.entry) && nextEpisode(row.entry);
             var line = st === 'offline' ? 'No está transmitiendo'
                 : st === 'blocked' ? 'No permite verse fuera de YouTube'
-                    : live ? live.title : 'Consultando…';
+                    : live ? live.title
+                        : st === 'recorded' ? (ep ? ep.title : 'Su último episodio') : 'Consultando…';
             html += '<div class="' + cls + ' ch ' + st + (tuned ? ' tuned' : '') + '" data-row="' + k + '">' +
                 '<b>' + (row.i + 1) + '</b>' + logo(row.entry) +
                 '<div><strong>' + esc(row.entry.n) + '</strong><span>' + esc(line) + '</span></div>' +
-                '<small>' + (st === 'live' && live ? viewers(live.viewers).replace(/ espectador.*/, '') : '') + '</small></div>';
+                '<small>' + (st === 'live' && live ? viewers(live.viewers).replace(/ espectador.*/, '') : st === 'recorded' ? 'Grabado' : '') + '</small></div>';
         });
         var view = right.querySelector('.viewport');
         view.querySelector('.scroll').innerHTML = html;
         scrollTo(view, view.querySelector('.sel') || view.querySelector('.tuned'));
+        guideEpisodes(rows);
 
         right.querySelector('.panel-foot').innerHTML = !list ? ''
             : G.col === 'lists' ? '<b>OK</b> ver canales'
                 : rows[G.row] && rows[G.row].entry ? '<b>OK</b> ver &nbsp; <b>&#9654;</b> opciones del canal &nbsp; <b>&#9664;</b> listas'
                     : '<b>OK</b> elegir &nbsp; <b>&#9664;</b> listas';
+    }
+
+    // Averigua de a uno los episodios de los canales a la vista, partiendo por el seleccionado.
+    var guideAsking = false;
+    function guideEpisodes(rows) {
+        if (guideAsking) return;
+        var next = null, near = 8;
+        rows.forEach(function (row, k) {
+            var far = Math.abs(k - G.row);
+            if (far < near && row.entry && !uploads[row.entry.c] && status(row.entry) === 'recorded') { next = row.entry; near = far; }
+        });
+        if (!next) return;
+        guideAsking = true;
+        loadEpisodes(next, function () {
+            guideAsking = false;
+            if (S.mode === 'guide') renderGuide();
+        });
     }
 
     function guideKey(k) {
@@ -564,6 +666,7 @@
         var items = [
             { label: 'Ver ahora', run: function () { setMode('watch'); tune(entry, list.id, i); } }
         ];
+        if (entry.r) items.push({ label: 'Elegir episodio', run: function () { chooseEpisode(entry, list, i); } });
         if (list.id !== store.FAV) {
             items.push({ label: fav ? 'Quitar de favoritos' : 'Agregar a favoritos', run: function () { toggleFav(entry); back(); } });
         }
@@ -574,6 +677,18 @@
             items.push({ label: 'Quitar de esta lista', run: function () { removeChannel(list, i); back(); } });
         }
         openMenu(entry.n, items, back);
+    }
+
+    function chooseEpisode(entry, list, i) {
+        var back = function () { channelMenu(entry, list, i); };
+        loadEpisodes(entry, function () {
+            if (S.mode !== 'menu') return;
+            var items = episodesOf(entry).slice(0, 11).map(function (ep) {
+                return { label: ep.title, run: function () { setMode('watch'); tune(entry, list.id, i, ep); } };
+            });
+            if (items.length) openMenu(entry.n, items, back);
+            else toast('No encontré episodios de ' + entry.n);
+        });
     }
 
     function moveChannel(list, i, delta) {
@@ -899,22 +1014,25 @@
     player.init({
         playing: function (videoId) {
             if (stale(videoId)) return;
+            S.started = S.videoId;
             S.paused = false;
             if (TL.zapStart) { TL.lastZapMs = Date.now() - TL.zapStart; TL.zapStart = 0; }
             hidePoster();
             hideNotice();
             showOsd(true);
             var list = currentList(), n = list.channels.length;
-            if (n > 1) { preloadThumb(list.channels[(S.i + 1) % n]); preloadThumb(list.channels[(S.i - 1 + n) % n]); }
+            if (n > 1) { preload(list.channels[(S.i + 1) % n]); preload(list.channels[(S.i - 1 + n) % n]); }
         },
         paused: function () { S.paused = true; showOsd(false); },
         ended: function () {
             if (!S.cur || !S.videoId) return;
             var token = S.token, finished = S.videoId;
+            if (S.rec) { done[finished] = true; delete resume[finished]; }
+            S.want = null;
             refresh(S.cur.c, true, function () {
                 if (token !== S.token) return;
                 var next = liveOf(S.cur);
-                if (next && next.id !== finished) playLive(next); else noSignal();
+                if (next && next.id !== finished) playLive(next); else playRecorded(token);
             });
         },
         error: function (code, videoId) {
@@ -926,8 +1044,11 @@
             if (!S.videoId) return noSignal();
             // 100: ya no existe. 101 y 150: el dueño no permite verlo en otras apps. Probar otra señal del canal.
             blocked[S.videoId] = true;
+            if (S.want) toast('Ese episodio no permite verse fuera de YouTube');
+            S.want = null;
+            if (S.tries++ >= 3) return noSignal();
             var next = liveOf(S.cur);
-            if (next && S.tries++ < 3) playLive(next); else noSignal();
+            if (next) playLive(next); else playRecorded(S.token);
         },
         muted: function (yes) {
             if (yes) toast('Sin sonido. Pulsa cualquier tecla para activarlo.', true);

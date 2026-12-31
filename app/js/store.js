@@ -58,6 +58,7 @@
             if (!ch || indexOf(ch, entry) >= 0) return false;
             var copy = { n: entry.n, c: entry.c };
             if (entry.m) copy.m = entry.m;
+            if (entry.r) copy.r = entry.r;
             if (entry.v) copy.v = entry.v;
             if (entry.t) copy.t = entry.t;
             ch.push(copy);
