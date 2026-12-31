@@ -7,7 +7,7 @@ Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo 
 | Tecla | Qué hace |
 | --- | --- |
 | CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Si transmite, se ve el vivo; si no, su último video, ya empezado |
-| OK | Muestra la barra del canal, con los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, videos del canal y favorito |
+| OK | Muestra la barra del canal, con los controles y sus otros videos |
 | Volver | Abre el menú y lo cierra. Con la barra abierta, la oculta |
 | ◀ ▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
 | 0 – 9 | Va directo a un número de canal |
@@ -17,7 +17,19 @@ Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo 
 | Azul | Vuelve al canal anterior |
 | Play/Pausa | Pausa y sigue donde quedó. En un vivo, **Volver al vivo** alcanza el presente |
 
-La barra se oculta sola a los pocos segundos. A su derecha siempre dice qué hacen OK y Volver en ese momento.
+## La barra del canal
+
+A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
+
+A la derecha están las transmisiones del canal y sus últimos videos. Se llega con ▼ desde los botones, o con ▶ después del último; ◀ ▶ los recorren y OK pone el señalado.
+
+La barra se oculta sola a los pocos segundos, y siempre dice qué hacen OK y Volver en ese momento.
+
+### Subtítulos
+
+El botón **Subtítulos** abre la lista de idiomas, y el elegido queda para los demás videos. Los marcados **Del video** los escribió alguien; **Automáticos** es la transcripción de YouTube. En cualquier otro idioma YouTube los traduce, pero limita cuántas traducciones entrega: si se piden muchas seguidas, por un rato no aparecen.
+
+En vivo YouTube no traduce: solo están en el idioma del canal, si los ofrece.
 
 ## Canales que no están en vivo
 
@@ -30,8 +42,6 @@ Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres colum
 OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otra lista, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
 
 Al final de la primera columna están las opciones y **Salir**.
-
-**Subtítulos:** se muestran en español. Si el video solo los trae en otro idioma, YouTube los traduce; en vivo quedan en el idioma original. No todos los videos traen.
 
 ## Crear una temática
 
@@ -106,10 +116,11 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | --- | --- |
 | `package.json` | Describe el módulo para TizenBrew y las teclas que usa |
 | `app/js/app.js` | Zapping, teclas y pantallas |
-| `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio |
+| `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio, y los subtítulos |
+| `app/js/icons.js` | Íconos de los botones |
 | `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
 | `app/js/discover.js` | Propone canales para un tema |
-| `app/js/store.js` | Favoritos, temáticas propias, su orden y el tema gráfico elegido |
+| `app/js/store.js` | Favoritos, temáticas propias, su orden, el idioma de los subtítulos y el tema gráfico |
 | `app/js/themes.js`, `app/css/themes.css` | Temas gráficos |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |

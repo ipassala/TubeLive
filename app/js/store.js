@@ -136,8 +136,14 @@
         helpSeen: function () { return data.help >= 3; },
         setHelpSeen: function () { data.help = 3; save(); },
 
-        captions: function () { return !!data.captions; },
-        setCaptions: function (yes) { data.captions = yes ? 1 : 0; save(); },
+        // Idioma de los subtítulos, o vacío si no se muestran. Hasta la 1.5.0 se guardaba solo sí o no.
+        captions: function () { return data.captions === 1 ? 'es' : data.captions || ''; },
+        captionsName: function () { return data.captionsName || 'Español'; },
+        setCaptions: function (language, name) {
+            data.captions = language;
+            if (language) data.captionsName = name;
+            save();
+        },
 
         theme: function () { return data.theme || ''; },
         setTheme: function (id) { data.theme = id; save(); },

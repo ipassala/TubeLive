@@ -20,6 +20,7 @@
     var BURST = 260;                // ms de espera cuando se pulsan varios cambios seguidos
     var OSD_TIME = 4500;
     var CONTROLS_TIME = 8000;
+    var BROWSE_TIME = 15000;        // recorriendo los videos de la barra: hay que alcanzar a leerlos
     var RETRY_OFFLINE = 45 * 1000;
 
     var S = {
@@ -42,6 +43,13 @@
     };
 
     function $(id) { return document.getElementById(id); }
+    // Redibuja solo si cambió: la barra se actualiza seguido y las imágenes parpadearían.
+    var drawn = {};
+    function put(id, html) {
+        if (drawn[id] === html) return;
+        drawn[id] = html;
+        $(id).innerHTML = html;
+    }
     function show(id, visible) { $(id).classList.toggle('hidden', !visible); }
     function esc(s) {
         return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -473,10 +481,9 @@
         $('osd-name').innerHTML = logo(entry) + '<span>' + esc(entry.n) + '</span>';
         var tuning = !S.videoId && !S.byChannel && $('notice').classList.contains('hidden');
         $('osd-title').textContent = live ? live.title : S.rec ? S.rec.title : tuning ? 'Sintonizando…' : '';
-        $('osd-keys').innerHTML = S.mode === 'controls' ? '<div><b>OK</b> elegir</div><div><b>Volver</b> ocultar</div>'
-            : '<div><b>OK</b> controles</div><div><b>Volver</b> menú</div>';
         renderLine();
         renderButtons();
+        renderVideos();
     }
     function showOsd(autoHide) {
         renderOsd();
@@ -484,7 +491,7 @@
         show('osd', true);
         clearTimeout(osdTimer);
         if (S.mode === 'controls') {
-            if (!S.paused) osdTimer = setTimeout(watch, CONTROLS_TIME);
+            if (!S.paused) osdTimer = setTimeout(watch, X.on === 'videos' ? BROWSE_TIME : CONTROLS_TIME);
         } else if (autoHide) osdTimer = setTimeout(hideOsd, OSD_TIME);
     }
     function hideOsd() {
@@ -554,18 +561,25 @@
 
     // --------------------------------------------------------- controles
 
-    // on: 'line' (línea de tiempo) o 'buttons'. target: segundo elegido que YouTube aún no alcanza.
-    var X = { on: 'line', i: 0, target: null, timer: null, settle: 0, last: 0, dir: 0, presses: 0 };
+    // on: 'line' (línea de tiempo), 'buttons' o 'videos'. key: botón señalado.
+    // target: segundo elegido que YouTube aún no alcanza.
+    var X = { on: 'line', key: 'pause', target: null, timer: null, settle: 0, last: 0, dir: 0, presses: 0 };
     var RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
-    var PAUSE = 1;                  // lugar del botón de pausa
 
     // on: dónde parte el foco. OK llega a los botones, en Pausa; ◀ ▶ a la línea de tiempo.
     function openControls(on) {
         if (S.mode !== 'controls') {
             X.on = on || 'buttons';
-            X.i = PAUSE;
+            X.key = 'pause';
             setMode('controls');
+            loadBar(0);
         }
+        showOsd(true);
+    }
+    // Vuelve a la barra desde una pantalla abierta con uno de sus botones.
+    function backToBar() {
+        X.on = 'buttons';
+        setMode('controls');
         showOsd(true);
     }
     function clockText(seconds) {
@@ -636,62 +650,163 @@
         S.rate = rate;
         player.setRate(rate);
     }
-    function toggleCaptions() {
-        var yes = !store.captions();
-        store.setCaptions(yes);
-        player.setCaptions(yes);
-        if (yes) toast('Subtítulos en español, si el video los trae');
-        renderOsd();
-    }
 
+    // key identifica al botón: la lista cambia según lo que se esté viendo.
     function controlButtons() {
-        var t = timesNow(), list = [], on = S.videoId || S.byChannel;
-        list.push({ label: 'Menú', run: openGuide });
-        if (on) list.push({ label: S.paused ? 'Reanudar' : 'Pausa', run: player.toggle });
-        if (S.rec && liveOf(S.cur)) list.push({ label: 'Ver en vivo', run: function () { tune(S.cur); } });
-        if (t && t.live && !t.head) list.push({ label: 'Volver al vivo', run: function () { X.i = PAUSE; jumpTo(t.end); } });
-        if (t && t.seekable) list.push({ label: 'Desde el inicio', run: function () { jumpTo(t.start); } });
+        var t = timesNow(), list = [], on = S.videoId || S.byChannel, fav = store.has(store.FAV, S.cur);
+        function button(key, icon, label, run) { list.push({ key: key, icon: icon, label: label, run: run }); }
+        button('menu', 'menu', 'Menú', openGuide);
+        if (on) button('pause', S.paused ? 'play' : 'pause', S.paused ? 'Reanudar' : 'Pausa', player.toggle);
+        if (S.rec && liveOf(S.cur)) button('live', 'live', 'Ver en vivo', function () { tune(S.cur); });
+        if (t && t.live && !t.head) button('tolive', 'tolive', 'Volver al vivo', function () { jumpTo(t.end); });
+        if (t && t.seekable) button('restart', 'restart', 'Desde el inicio', function () { jumpTo(t.start); });
         if (S.rec && S.queue.length) {
-            list.push({ label: 'Siguiente', run: function () { playNextChosen(function () { playLatest(S.token); }); } });
+            button('next', 'next', 'Siguiente', function () { playNextChosen(function () { playLatest(S.token); }); });
         }
-        if (on) list.push({ label: 'Subtítulos: ' + (store.captions() ? 'sí' : 'no'), run: toggleCaptions });
+        if (S.videoId) button('captions', store.captions() ? 'captionsOn' : 'captions',
+            'Subtítulos: ' + (!store.captions() ? 'no' : S.rec ? store.captionsName() : 'sí'), openCaptions);
         if (S.rec) {
-            list.push({
-                label: 'Velocidad: ' + rateText(S.rate), run: function () {
-                    setRate(RATES[(RATES.indexOf(S.rate) + 1) % RATES.length]);
-                    renderOsd();
-                }
+            button('speed', 'speed', 'Velocidad ' + rateText(S.rate), function () {
+                setRate(RATES[(RATES.indexOf(S.rate) + 1) % RATES.length]);
             });
         }
-        list.push({ label: 'Videos del canal', run: openVideos });
-        list.push({ label: store.has(store.FAV, S.cur) ? 'Quitar favorito' : 'Favorito', run: function () { toggleFav(S.cur); renderOsd(); } });
+        button('fav', fav ? 'heartOn' : 'heart', fav ? 'Quitar de favoritos' : 'Favorito', function () { toggleFav(S.cur); });
         return list;
     }
+    // Posición del botón señalado. Si dejó de estar, el foco vuelve a Pausa.
+    function buttonAt(list) {
+        var keys = list.map(function (b) { return b.key; });
+        return Math.max(0, keys.indexOf(keys.indexOf(X.key) >= 0 ? X.key : 'pause'));
+    }
+    // Solo el señalado dice su nombre: así caben todos.
     function renderButtons() {
-        if (S.mode !== 'controls') { $('osd-buttons').innerHTML = ''; return; }
-        var list = controlButtons();
-        X.i = clamp(X.i, 0, list.length - 1);
-        $('osd-buttons').innerHTML = list.map(function (b, k) {
-            return '<span class="btn' + (X.on === 'buttons' && k === X.i ? ' sel' : '') + '" data-button="' + k + '">' + esc(b.label) + '</span>';
-        }).join('');
+        var active = S.mode === 'controls';
+        if (!active && !S.videoId && !S.byChannel) return put('osd-buttons', ''); // cambiando de canal
+        var list = controlButtons(), at = buttonAt(list);
+        put('osd-buttons', list.map(function (b, k) {
+            var sel = active && X.on === 'buttons' && k === at;
+            return '<span class="btn' + (sel ? ' sel' : '') + '" data-button="' + b.key + '">' + TL.icon(b.icon) + (sel ? '<em>' + esc(b.label) + '</em>' : '') + '</span>';
+        }).join(''));
     }
 
-    // Salirse de la barra por arriba o por abajo también la oculta.
+    // En la barra se baja de la línea a los botones y de ahí a los videos. Seguir hacia afuera la oculta.
     function controlsKey(k) {
         if (k === KEY.BACK) return watch();
         if (X.on === 'line') {
             if (k === KEY.LEFT || k === KEY.RIGHT) return scrub(k === KEY.LEFT ? -1 : 1);
             if (k === KEY.OK) return player.toggle();
             if (k === KEY.UP) return watch();
-            if (k === KEY.DOWN) { X.on = 'buttons'; return showOsd(true); }
+            if (k === KEY.DOWN) return focusBar('buttons');
+        } else if (X.on === 'buttons') {
+            var list = controlButtons(), at = buttonAt(list);
+            if (k === KEY.LEFT && at > 0) { X.key = list[at - 1].key; return showOsd(true); }
+            if (k === KEY.LEFT) return showOsd(true);
+            if (k === KEY.RIGHT && at < list.length - 1) { X.key = list[at + 1].key; return showOsd(true); }
+            if (k === KEY.RIGHT || k === KEY.DOWN) return barVideos().length ? focusBar('videos') : k === KEY.DOWN ? watch() : showOsd(true);
+            if (k === KEY.OK) { X.key = list[at].key; list[at].run(); if (S.mode === 'controls') showOsd(true); return; }
+            if (k === KEY.UP) return focusBar('line');
         } else {
-            var list = controlButtons();
-            if (k === KEY.LEFT || k === KEY.RIGHT) { X.i = clamp(X.i + (k === KEY.LEFT ? -1 : 1), 0, list.length - 1); return showOsd(true); }
-            if (k === KEY.OK) { list[X.i].run(); if (S.mode === 'controls') showOsd(true); return; }
-            if (k === KEY.UP) { X.on = 'line'; return showOsd(true); }
+            var videos = barVideos();
+            if (k !== KEY.OK) opening = ''; // se arrepintió
+            if (k === KEY.OK) return tryVideo(videos, V.i, playFromBar);
+            if (k === KEY.UP || (k === KEY.LEFT && !V.i)) return focusBar('buttons');
             if (k === KEY.DOWN) return watch();
+            if (k === KEY.LEFT || k === KEY.RIGHT) {
+                V.i = clamp(V.i + (k === KEY.LEFT ? -1 : 1), 0, Math.max(0, videos.length - 1));
+                V.pick = '';
+                return showOsd(true);
+            }
         }
         watchKey(k);
+    }
+    function focusBar(on) { X.on = on; showOsd(true); }
+
+    // --------------------------------------- videos del canal en la barra
+
+    // pick: el señalado, para no perderlo si la lista cambia.
+    var V = { i: 0, pick: '' };
+    var barTimer = null;
+
+    function barVideos() { return (S.cur && offerOf(S.cur)) || []; }
+
+    // Sin el foco, queda a la vista lo que se está viendo y lo que sigue.
+    function renderVideos() {
+        var videos = barVideos(), n = videos.length, focused = S.mode === 'controls' && X.on === 'videos';
+        if (focused && !n) { focused = false; X.on = 'buttons'; renderButtons(); }
+        if (!focused) { V.i = 0; V.pick = S.videoId; }
+        videos.forEach(function (v, k) { if (v.id === V.pick) V.i = k; });
+        V.i = clamp(V.i, 0, Math.max(0, n - 1));
+        if (focused) V.pick = videos[V.i].id;
+
+        var from = clamp(V.i - 1, 0, Math.max(0, n - 3));
+        put('osd-head', n ? livesOf(S.cur).length ? 'En vivo y últimos videos' : 'Últimos videos' : '');
+        put('osd-keys', S.mode !== 'controls' ? '<b>OK</b> controles <b>Volver</b> menú'
+            : focused ? '<b>OK</b> ver <b>Volver</b> ocultar'
+                : (n && X.on === 'buttons' ? '<b>&#9660;</b> videos ' : '') + '<b>OK</b> elegir <b>Volver</b> ocultar');
+        put('osd-videos', n ? videos.slice(from, from + 5).map(function (v, k) {
+            k += from;
+            var mark = videoMark(v);
+            return '<div class="vcard' + (focused && k === V.i ? ' sel' : '') + '" data-card="' + k + '">' +
+                '<div class="vshot" style="background-image:url(' + yt.small(esc(v.id)) + ')">' +
+                (mark ? '<b class="tag">' + mark + '</b>' : v.live ? '<b class="tag on-air">En vivo</b>' : '') + '</div>' +
+                '<strong>' + esc(v.title) + '</strong><span>' + esc(videoLine(v)) + '</span></div>';
+        }).join('') : S.mode !== 'controls' ? '' : '<p class="empty">' + (!offerOf(S.cur) ? 'Consultando los videos del canal…'
+            : (uploads[S.cur.c] || {}).failed ? 'YouTube no respondió al pedir los videos del canal.'
+                : 'No hay videos de este canal que se puedan ver aquí.') + '</p>');
+        if (focused) checkSoon();
+    }
+    // Trae los videos del canal que se está viendo, después de un rato para no preguntar en cada zapping.
+    function loadBar(ms) {
+        var token = S.token;
+        clearTimeout(barTimer);
+        barTimer = setTimeout(function () {
+            if (token !== S.token) return;
+            loadVideos(S.cur, function () { if (token === S.token) renderVideos(); });
+        }, ms);
+    }
+    function playFromBar(v, rest) { tune(S.cur, null, 0, v, rest); }
+
+    // --------------------------------------------- idioma de los subtítulos
+
+    var LANGUAGES = [['es', 'Español'], ['en', 'Inglés'], ['pt', 'Portugués'], ['fr', 'Francés'], ['it', 'Italiano'], ['de', 'Alemán']];
+
+    function captionItems() {
+        var info = player.captionsInfo(), now = store.captions(), names = {}, items = [];
+        function add(group, code, label, tag) {
+            items.push({
+                group: group, label: label, tag: tag || '', on: code === now, run: function () {
+                    if (S.rec) store.setCaptions(code, names[code]); else store.setCaptions(code, store.captionsName());
+                    player.setCaptions(code);
+                    watch(); // la barra los taparía
+                    toast(!code ? 'Sin subtítulos' : S.rec ? 'Subtítulos: ' + names[code] : 'Subtítulos en el idioma del canal');
+                }
+            });
+        }
+        add('', '', 'No mostrar');
+        if (!S.rec) {
+            add('', now || 'es', 'En el idioma del canal');
+            return items;
+        }
+        function language(group) {
+            return function (code) {
+                add(group, code, names[code], info.written.some(function (w) { return w.code === code; }) ? 'Del video' : code === info.auto ? 'Automáticos' : '');
+            };
+        }
+        info.written.concat(info.others).forEach(function (l) { names[l.code] = l.name; });
+        LANGUAGES.forEach(function (l) { names[l[0]] = l[1]; });
+        var first = LANGUAGES.map(function (l) { return l[0]; });
+        if (now && !names[now]) names[now] = store.captionsName(); // elegido en otro video
+        if (now && first.indexOf(now) < 0) first.unshift(now);
+        first.forEach(language('Más usados'));
+        Object.keys(names).filter(function (code) { return first.indexOf(code) < 0; }).sort(function (a, b) {
+            return names[a].localeCompare(names[b]);
+        }).forEach(language('Todos los idiomas'));
+        return items;
+    }
+    function openCaptions() {
+        openMenu('Subtítulos', captionItems(), backToBar, S.rec ? 'Si el video no los trae en ese idioma, YouTube los traduce. A veces limita esas traducciones y no aparecen.'
+            : 'En vivo, YouTube no los traduce. Algunos canales no los ofrecen.');
+        M.reload = captionItems;
     }
 
     // ------------------------------------------------- videos para elegir
@@ -724,6 +839,7 @@
 
     // Los videos que se están ofreciendo en la pantalla actual y cuál está señalado.
     function onView() {
+        if (S.mode === 'controls' && X.on === 'videos') return { videos: barVideos(), at: V.i, reach: 3, draw: renderVideos };
         if (S.mode === 'channel') return { videos: channelVideos(), at: C.row, reach: 7, draw: renderChannel };
         if (S.mode === 'guide' && G.col === 'videos') return { videos: G.videos, at: G.vid, reach: 4, draw: renderGuide };
         return {};
@@ -1000,25 +1116,43 @@
 
     // -------------------------------------------------- menú de opciones
 
-    var M = { items: [], i: 0, back: null };
+    // items: { label, run } y, si sirven, group (encabezado), tag (dato a la derecha) y on (el elegido).
+    // reload: vuelve a pedir las opciones si llegan datos nuevos.
+    var M = { items: [], i: 0, back: null, reload: null };
 
-    function openMenu(title, items, back) {
-        M = { items: items, i: 0, back: back };
+    function openMenu(title, items, back, note) {
+        M = { items: items, i: 0, back: back, reload: null };
+        items.forEach(function (it, k) { if (it.on) M.i = k; });
         $('menu-title').textContent = title;
+        $('menu-note').textContent = note || '';
         setMode('menu');
         renderMenu();
     }
     function renderMenu() {
-        $('menu-items').innerHTML = M.items.map(function (it, k) {
-            return '<div class="row' + (k === M.i ? ' sel' : '') + '" data-item="' + k + '"><span>' + esc(it.label) + '</span></div>';
+        var view = $('menu-items'), heading = '';
+        view.querySelector('.scroll').innerHTML = M.items.map(function (it, k) {
+            var head = it.group && it.group !== heading ? '<h3>' + esc(it.group) + '</h3>' : '';
+            heading = it.group || heading;
+            return head + '<div class="row' + (k === M.i ? ' sel' : '') + '" data-item="' + k + '"><span>' + esc(it.label) + '</span>' +
+                (it.tag ? '<small>' + esc(it.tag) + '</small>' : '') + (it.on ? '<small><i class="check"></i></small>' : '') + '</div>';
         }).join('');
+        scrollTo(view, view.querySelector('.sel'));
+    }
+    function reloadMenu() {
+        if (S.mode !== 'menu' || !M.reload) return;
+        var label = M.items[M.i].label;
+        M.items = M.reload();
+        M.i = 0;
+        M.items.forEach(function (it, k) { if (it.label === label) M.i = k; });
+        renderMenu();
     }
     function menuKey(k) {
-        if (k === KEY.UP || k === KEY.DOWN) {
-            M.i = (M.i + (k === KEY.UP ? -1 : 1) + M.items.length) % M.items.length;
-            renderMenu();
-        } else if (k === KEY.OK) M.items[M.i].run();
-        else if (k === KEY.BACK || k === KEY.LEFT) M.back();
+        var n = M.items.length;
+        if (k === KEY.UP || k === KEY.DOWN) M.i = (M.i + (k === KEY.UP ? -1 : 1) + n) % n;
+        else if (k === KEY.CH_UP || k === KEY.CH_DOWN) M.i = clamp(M.i + (k === KEY.CH_UP ? -8 : 8), 0, n - 1);
+        else if (k === KEY.OK) return M.items[M.i].run();
+        else if (k === KEY.BACK || k === KEY.LEFT) return M.back();
+        renderMenu();
     }
 
     function moveChannel(list, i, delta) {
@@ -1664,7 +1798,7 @@
     function openHelp(back) {
         var rows = [
             ['&#9650; &#9660; o CH', 'Cambiar de canal. Si no está en vivo, ves su último video'],
-            ['OK', 'Mostrar la barra del canal, con pausa, subtítulos y más'],
+            ['OK', 'Mostrar la barra: pausa, subtítulos y, más abajo, otros videos del canal'],
             ['Volver', 'Abrir el menú y cerrarlo. Con la barra abierta, ocultarla'],
             ['&#9664; &#9654;', 'Retroceder y avanzar, también en vivo'],
             ['0 – 9', 'Ir directo a un número de canal'],
@@ -1698,7 +1832,7 @@
             case KEY.FORWARD: openControls('line'); return scrub(1, 30);
             case KEY.OK: case KEY.INFO: return openControls();
             case KEY.CH_LIST: case KEY.GUIDE: return openGuide();
-            case KEY.CAPTION: openControls(); return toggleCaptions();
+            case KEY.CAPTION: if (!S.videoId) return; X.key = 'captions'; return openCaptions();
             case KEY.BLUE: case KEY.PREV_CH: return backToPrevious();
             case KEY.RED: toggleFav(S.cur); return showOsd(true);
             case KEY.GREEN: return openSearch(null);
@@ -1767,10 +1901,12 @@
             return;
         }
         var d = el.dataset;
+        if (S.mode === 'watch') openControls();
         if (d.list !== undefined) { G.col = 'lists'; G.list = +d.list; guideKey(KEY.OK); }
         else if (d.row !== undefined) { G.col = 'channels'; G.row = +d.row; guideKey(KEY.OK); }
         else if (d.vid !== undefined) { G.col = 'videos'; G.vid = +d.vid; guideKey(KEY.OK); }
-        else if (d.button !== undefined) { X.on = 'buttons'; X.i = +d.button; controlsKey(KEY.OK); }
+        else if (d.button !== undefined) { X.on = 'buttons'; X.key = d.button; controlsKey(KEY.OK); }
+        else if (d.card !== undefined) { X.on = 'videos'; V.i = +d.card; V.pick = ''; controlsKey(KEY.OK); }
         else if (d.tab !== undefined) { C.col = 'tabs'; pickTab(channelTabs()[+d.tab]); channelKey(KEY.OK); }
         else if (d.video !== undefined) { C.col = 'videos'; C.row = +d.video; channelKey(KEY.OK); }
         else if (d.manage !== undefined) { A.row = +d.manage; managerKey(KEY.OK); }
@@ -1800,6 +1936,7 @@
             // Al reanudar o saltar dentro del mismo video, la barra no reaparece si ya se ocultó.
             if (fresh || S.mode === 'controls') showOsd(true);
             if (S.mode === 'guide') renderGuide();
+            if (fresh) loadBar(1500);
             preloadNear();
         },
         paused: function () { S.paused = true; showOsd(false); },
@@ -1829,6 +1966,7 @@
             if (S.auto || S.tries++ >= 3) return playLatest(S.token);
             playNextChosen(function () { playCurrent(S.token); });
         },
+        captions: reloadMenu,
         muted: function (yes) {
             if (yes) toast('Sin sonido. Pulsa cualquier tecla para activarlo.', true);
             else show('toast', false);

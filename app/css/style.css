@@ -36,35 +36,50 @@ body {
 .notice.behind div { visibility: hidden; }
 
 /* ------------------------------------------- información del canal */
+/* A la izquierda, qué se ve y los controles. A la derecha, qué más tiene el canal. */
 .osd {
-    position: absolute; left: 0; right: 0; bottom: 0; color: #f3eee0; padding: 16rem 9.6rem 3.4rem;
-    background: linear-gradient(rgba(6, 24, 28, 0), rgba(6, 24, 28, .8) 34%, rgba(6, 24, 28, .97));
+    position: absolute; left: 0; right: 0; bottom: 0; color: #f3eee0; padding: 7rem 5.4rem 3rem;
+    display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end;
+    background: linear-gradient(rgba(6, 24, 28, 0), rgba(6, 24, 28, .84) 22%, rgba(6, 24, 28, .97));
 }
-.osd-row { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }
+.osd-main { -webkit-flex: none; flex: none; width: 82rem; margin-right: 6rem; }
+.osd-side { -webkit-flex: 1; flex: 1; min-width: 0; }
+.osd-meta { height: 3.2rem; font-size: 2.1rem; line-height: 3.2rem; color: #b9c8c5; white-space: nowrap; overflow: hidden; }
+.osd-meta i { display: inline-block; width: .5rem; height: .5rem; margin: 0 1.2rem; border-radius: 50%; background: #8fa6a6; vertical-align: middle; }
+.osd-meta .tag { padding: 0 1rem; }
+.osd-top { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 6.4rem; margin-top: .4rem; }
 .osd-num {
-    min-width: 17rem; padding-right: 4rem;
+    padding-right: 2.2rem;
     font-family: "SamsungOne", "Arial Narrow", Arial, sans-serif;
-    font-size: 19rem; line-height: 14.4rem; font-weight: 500; color: #7ff0d2;
+    font-size: 7.2rem; line-height: 6.4rem; font-weight: 500; color: #7ff0d2;
 }
 .osd-num:empty { display: none; }
-.osd-main { -webkit-flex: 1; flex: 1; min-width: 0; }
-.osd-meta { font-size: 2.4rem; color: #b9c8c5; white-space: nowrap; }
-.osd-meta i { display: inline-block; width: .5rem; height: .5rem; margin: 0 1.4rem; border-radius: 50%; background: #8fa6a6; vertical-align: middle; }
 .osd-name {
-    margin: .8rem 0 .6rem; font-size: 6.4rem; font-weight: 600; line-height: 1.1;
+    -webkit-flex: 1; flex: 1; min-width: 0; font-size: 4.2rem; font-weight: 600; line-height: 1.2;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
 }
 .osd-name span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.osd-title { font-size: 2.8rem; color: #dcdccf; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 3.5rem; }
-/* Qué hacen OK y Volver en este momento. */
-.osd-keys { margin-left: 5rem; font-size: 2.4rem; line-height: 5rem; color: #b9c8c5; white-space: nowrap; }
-.osd-keys b { display: inline-block; width: 12rem; margin-right: 1.6rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); color: #f3eee0; font-weight: 600; line-height: 4rem; text-align: center; }
+.osd-top .logo { width: 5.2rem; height: 5.2rem; margin-right: 1.6rem; font-size: 2.6rem; line-height: 5.2rem; }
+.osd-title { font-size: 2.5rem; line-height: 3.4rem; height: 3.4rem; color: #dcdccf; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Qué hacen las teclas en este momento. */
+.osd-head { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; height: 3.8rem; padding: 0 .8rem; font-size: 2.2rem; line-height: 3rem; color: #b9c8c5; white-space: nowrap; }
+.osd-keys b { margin-left: 1.8rem; padding: .2rem 1rem; border-radius: .6rem; background: rgba(243, 238, 224, .16); color: #f3eee0; font-weight: 600; }
+/* Videos del canal: caben tres enteros, y el que asoma dice que hay más. */
+.osd-videos { display: -webkit-flex; display: flex; height: 22rem; overflow: hidden; }
+.osd-videos .empty { padding: 0 .8rem; font-size: 2.4rem; }
+.vcard { -webkit-flex: none; flex: none; width: 25.6rem; margin-right: .8rem; padding: .8rem; border-radius: 1rem; cursor: pointer; }
+.vshot { position: relative; height: 12.6rem; border-radius: .6rem; background: #1c434a center / cover no-repeat; }
+.vshot .tag { position: absolute; left: .6rem; bottom: .6rem; padding: .1rem .9rem; font-size: 1.9rem; }
+.vcard strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 5rem; margin-top: .6rem; overflow: hidden; font-size: 2.1rem; line-height: 2.5rem; font-weight: 600; }
+.vcard > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.9rem; line-height: 2.4rem; color: #b9c8c5; }
+.vcard.sel { background: #f3eee0; color: #06181c; }
+.vcard.sel > span { color: #3f5658; }
 /* Línea de tiempo: recorrida hasta la perilla. En vivo, el extremo derecho es el presente. */
-.osd-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 4rem; margin-top: 2.4rem; font-size: 2.4rem; }
+.osd-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 3rem; margin-top: 1.2rem; font-size: 2.2rem; }
 .osd-line.off { visibility: hidden; }
-.osd-line > span { min-width: 9rem; white-space: nowrap; }
+.osd-line > span { min-width: 7rem; white-space: nowrap; }
 .osd-line > span:last-child { text-align: right; }
-.line { position: relative; -webkit-flex: 1; flex: 1; height: .8rem; margin: 0 2.4rem; border-radius: 1rem; background: rgba(243, 238, 224, .3); }
+.line { position: relative; -webkit-flex: 1; flex: 1; height: .7rem; margin: 0 1.8rem; border-radius: 1rem; background: rgba(243, 238, 224, .3); }
 .line i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 1rem; background: #7ff0d2; }
 .line b { position: absolute; top: 50%; width: 2.2rem; height: 2.2rem; margin: -1.1rem 0 0 -1.1rem; border-radius: 50%; background: #7ff0d2; }
 .line em { position: absolute; bottom: 2.4rem; padding: .3rem 1.4rem; border-radius: .6rem; background: #f3eee0; color: #06181c; font-style: normal; font-weight: 600; white-space: nowrap; -webkit-transform: translateX(-50%); transform: translateX(-50%); }
@@ -73,10 +88,15 @@ body {
 .osd-line.fixed .line b { display: none; }
 .osd-line.sel .line { height: 1.4rem; }
 .osd-line.sel .line b { width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem; background: #f3eee0; }
-.osd-buttons { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 6rem; margin-top: 1.4rem; }
-.osd-buttons:empty { display: none; }
-.btn { height: 6rem; margin-right: 1.4rem; padding: 0 2.4rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); line-height: 6rem; white-space: nowrap; cursor: pointer; }
+.osd-buttons { display: -webkit-flex; display: flex; height: 5.6rem; margin-top: 1.4rem; overflow: hidden; }
+.btn { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 5.6rem; margin-right: 1rem; padding: 0 1.3rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); white-space: nowrap; cursor: pointer; }
+.btn svg { width: 3rem; height: 3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn .f { fill: currentColor; stroke: none; }
+.btn .hole { stroke: #17383d; }
+.btn svg { -webkit-flex: none; flex: none; }
+.btn em { max-width: 27rem; margin: 0 .8rem 0 1.2rem; overflow: hidden; text-overflow: ellipsis; font-size: 2.4rem; font-style: normal; font-weight: 600; }
 .btn.sel { background: #f3eee0; color: #06181c; }
+.btn.sel .hole { stroke: #f3eee0; }
 
 .tag { display: inline-block; padding: .2rem 1.2rem; border-radius: .4rem; background: #f3eee0; color: #06181c; font-weight: 600; }
 .tag.on-air { background: #ff5140; color: #fff; }
@@ -134,6 +154,7 @@ body {
 .guide-side > .panel-foot { position: absolute; left: 0; bottom: 0; }
 .guide-now h3 { padding: 0 2.4rem 1rem; font-size: 2.2rem; font-weight: 500; }
 .guide-now .osd-name, .guide-now p { padding: 0 2.4rem; }
+.guide-now .logo { width: 6.4rem; height: 6.4rem; }
 .guide-now .osd-name { font-size: 5.2rem; }
 .guide-now p { margin-top: 1.4rem; font-size: 2.8rem; line-height: 1.35; }
 .toast, .dial { z-index: 2; }
@@ -169,7 +190,11 @@ input::-webkit-input-placeholder { color: #8fa6a6; }
 .shot { width: 14.2rem; height: 8rem; margin-right: 2.4rem; border-radius: .6rem; background: #1c434a center / cover no-repeat; }
 
 /* ----------------------------------------- opciones, nombre y ayuda */
-.menu { position: absolute; top: 0; right: 0; bottom: 0; width: 64rem; padding: 14rem 5.4rem 0 4rem; background: #0b2429; }
+.menu { position: absolute; top: 0; right: 0; bottom: 0; width: 64rem; padding: 10rem 5.4rem 4rem 4rem; background: #0b2429; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.menu .viewport { -webkit-flex: 1; flex: 1; min-height: 0; }
+.menu .row { min-height: 6.4rem; }
+.menu .panel-foot { padding-top: 2rem; }
+.menu .check { width: 1rem; height: 1.9rem; margin: 0 .6rem .4rem 0; border-width: 0 .4rem .4rem 0; }
 .menu-title { padding: 0 2.4rem 3rem; font-size: 4rem; font-weight: 600; line-height: 1.15; }
 .prompt { position: absolute; top: 22rem; left: 50%; width: 104rem; margin-left: -52rem; padding: 5rem; border-radius: 1.4rem; background: #0b2429; }
 .prompt-label { display: block; margin-bottom: 2.4rem; font-size: 4rem; font-weight: 600; }

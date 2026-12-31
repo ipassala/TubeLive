@@ -19,7 +19,7 @@
     var wantPause = false;  // la pausa la pidió el usuario
     var pausedAt = 0;
     var kick = null;
-    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop };
+    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop, captions: noop };
 
     function noop() { }
 
@@ -31,7 +31,7 @@
             },
             onStateChange: function (e) {
                 if (e.data !== 2) pausedAt = 0;
-                if (e.data === 1) { clearTimeout(kick); on.playing(currentId()); newVideo(); }
+                if (e.data === 1) { clearTimeout(kick); on.playing(currentId()); applyCaptions(false); }
                 else if (e.data === 0) on.ended();
                 else if (e.data === 2) {
                     pausedAt = pausedAt || Date.now();
@@ -45,7 +45,7 @@
                 }
             },
             onError: function (e) { clearTimeout(kick); on.error(e.data, currentId()); },
-            onApiChange: function () { if (cc.waiting) applyCaptions(); },
+            onApiChange: function () { applyCaptions(true); on.captions(); },
             // El navegador no dejó partir con sonido: se parte en silencio y se activa con la próxima tecla.
             onAutoplayBlocked: function () {
                 autoMuted = true;
@@ -62,6 +62,8 @@
 
     function rebuild(cmd) {
         ready = false;
+        cc.done = '';
+        cc.waiting = false;
         mode = cmd.channel ? 'channel' : 'video';
         if (player) { try { player.destroy(); } catch (e) { } player = null; }
 
@@ -137,39 +139,81 @@
 
     // ---------------------------------------------------------- subtítulos
 
-    // El módulo de subtítulos de YouTube a veces se carga aparte: avisa con onApiChange cuando está.
-    var cc = { want: false, video: '', waiting: false };
-    var SPANISH = { languageCode: 'es', languageName: 'Español' };
+    // El módulo de subtítulos de YouTube a veces se carga aparte. Avisa con onApiChange cuando está,
+    // y también con cada video nuevo.
+    // want: idioma elegido, o vacío. done: para qué video e idioma ya se pidieron.
+    // ask: se quiere saber qué hay, aunque no se muestren.
+    var cc = { want: '', done: '', waiting: false, ask: false };
+    // Idiomas en que YouTube transcribe lo que se habla, de menos a más probable.
+    var SPOKEN = ['th', 'he', 'iw', 'pl', 'uk', 'vi', 'id', 'tr', 'nl', 'ar', 'hi', 'ru', 'ko', 'ja', 'it', 'de', 'fr', 'pt', 'es', 'en'];
 
-    function newVideo() {
-        var id = currentId();
-        if (cc.video === id) return;
-        cc.video = id;
-        applyCaptions();
-    }
+    function option(name) { return player.getOption('captions', name); }
+    function track(wanted) { player.setOption('captions', 'track', wanted); }
+    function sameLanguage(a, b) { return a.split('-')[0] === b.split('-')[0]; }
     /*
-     * El reproductor no dice qué subtítulos automáticos trae un video, pero ignora el idioma que
-     * no tiene. Por eso se piden de menor a mayor preferencia y queda el último que exista: otro
-     * idioma traducido, inglés traducido y español.
+     * YouTube limita cuántas traducciones entrega: se pide lo justo, una vez por video.
+     *
+     * El reproductor dice qué subtítulos escribió alguien, pero de los automáticos solo se sabe si
+     * ya estaban puestos. Ignora el idioma que no tiene: por eso, sin saberlo, se piden todos los
+     * posibles traducidos y queda el que exista. Al final, el elegido sin traducir, por si está.
+     *
+     * fresh: el reproductor ya informó los subtítulos de este video. chosen: se acaba de elegir el
+     * idioma; lo informado puede ser lo que había antes, aunque ya no se muestre.
      */
-    function applyCaptions() {
+    function applyCaptions(fresh, chosen) {
         if (!ready || mode !== 'video') return;
         try {
-            var there = (player.getOptions() || []).indexOf('captions') >= 0;
-            if (!there && cc.want && !cc.waiting) {
-                cc.waiting = true;
-                return player.loadModule('captions');
+            if ((player.getOptions() || []).indexOf('captions') < 0) {
+                if ((cc.want || cc.ask) && !cc.waiting) { cc.waiting = true; player.loadModule('captions'); }
+                return;
             }
             cc.waiting = false;
-            if (!there) return;
-            if (!cc.want) return track({});
-            var other = (player.getOption('captions', 'tracklist') || [])[0];
-            if (other) track({ languageCode: other.languageCode, translationLanguage: SPANISH });
-            track({ languageCode: 'en', translationLanguage: SPANISH });
-            track({ languageCode: 'es' });
+            var written = (option('tracklist') || []).map(function (t) { return t.languageCode; });
+            var key = [currentId(), cc.want].concat(written).join();
+            if (key === cc.done) return;
+            cc.done = key;
+
+            var now = (fresh && option('track')) || {}, shown = now.languageCode || '';
+            if (!cc.want) { if (shown || !fresh || chosen) track({}); return; }
+            // En vivo no se traducen: solo están en el idioma del canal.
+            if (!recorded) {
+                if (shown && !chosen) return;
+                (shown ? [shown] : SPOKEN.concat(cc.want, written)).forEach(function (code) { track({ languageCode: code }); });
+                return;
+            }
+            var near = written.filter(function (code) { return sameLanguage(code, cc.want); })[0];
+            var into = option('translationLanguages') || [];
+            // Una variante que YouTube no traduce, como pt-BR, se pide en su idioma.
+            var to = into.filter(function (t) { return t.languageCode === cc.want; })[0] ||
+                into.filter(function (t) { return sameLanguage(t.languageCode, cc.want); })[0] || { languageCode: cc.want };
+
+            // De un video a otro YouTube conserva la elección: puede que ya esté puesta.
+            var already = now.translationLanguage;
+            if (!chosen && shown === cc.want && !already && (now.kind !== 'asr' || !near)) return;
+            if (!chosen && !near && already && already.languageCode === to.languageCode) return;
+
+            if (near) track({ languageCode: near });
+            else {
+                (written.length ? [written.indexOf('en') >= 0 ? 'en' : written[0]] : now.kind === 'asr' ? [shown] : SPOKEN).forEach(function (code) {
+                    if (!sameLanguage(code, cc.want)) track({ languageCode: code, translationLanguage: to });
+                });
+            }
+            if (near !== cc.want) track({ languageCode: cc.want });
         } catch (e) { }
     }
-    function track(wanted) { player.setOption('captions', 'track', wanted); }
+    // Lo que se sabe del video puesto: subtítulos escritos, el automático y a cuáles se traducen.
+    function captionsInfo() {
+        function plain(t) { return { code: t.languageCode, name: t.languageName || t.displayName || t.languageCode }; }
+        try {
+            var now = option('track') || {};
+            return {
+                written: (option('tracklist') || []).map(plain),
+                auto: now.kind === 'asr' ? now.languageCode : '',
+                others: (option('translationLanguages') || []).map(plain)
+            };
+        } catch (e) { return { written: [], auto: '', others: [] }; }
+    }
+
     window.onYouTubeIframeAPIReady = function () {
         apiReady = true;
         if (pending) { var p = pending; pending = null; run(p); }
@@ -210,10 +254,17 @@
         setRate: function (rate) {
             try { if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate); } catch (e) { }
         },
-        setCaptions: function (yes) {
-            cc.want = yes;
-            cc.waiting = false;
-            applyCaptions();
+        // Idioma en que se quieren los subtítulos, o vacío para no mostrarlos.
+        setCaptions: function (code) {
+            cc.want = code;
+            cc.done = '';
+            applyCaptions(true, true);
+        },
+        // Si el módulo no estaba, avisa con el evento captions cuando ya se puede preguntar.
+        captionsInfo: function () {
+            cc.ask = true;
+            if (ready && mode === 'video' && (player.getOptions() || []).indexOf('captions') < 0) applyCaptions(false);
+            return captionsInfo();
         },
         stop: function () { clearTimeout(kick); run({ stop: true }); },
         toggle: function () {

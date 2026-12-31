@@ -40,17 +40,23 @@
 .t-dia input::-webkit-input-placeholder { color: #4d5e80; }
 
 .osd.t-dia {
-    left: 4.8rem; right: 4.8rem; bottom: 4.8rem; height: auto; padding: 3.4rem 4.8rem 3.4rem; border-radius: 4rem;
+    left: 3rem; right: 3rem; bottom: 3rem; padding: 2.4rem 3rem 2rem 3.6rem; border-radius: 3.6rem;
     background: #fff; color: #10203f; box-shadow: 0 1.4rem 5rem rgba(8, 18, 40, .45);
 }
 .osd.t-dia .line { background: #cfdaf0; }
 .osd.t-dia .line i, .osd.t-dia .line b, .osd.t-dia .osd-line.sel .line b { background: #1f4fe0; }
 .osd.t-dia .osd-line.live .line i, .osd.t-dia .osd-line.live .line b { background: #d81f30; }
 .osd.t-dia .line em { background: #10203f; color: #fff; border-radius: 2rem; }
-.osd.t-dia .osd-keys { color: #4d5e80; }
+.osd.t-dia .osd-head, .osd.t-dia .vcard > span { color: #4d5e80; }
 .osd.t-dia .osd-keys b { background: #e3ebfa; color: #10203f; border-radius: 2rem; }
 .osd.t-dia .btn { background: #e3ebfa; border-radius: 3rem; }
+.osd.t-dia .btn .hole { stroke: #e3ebfa; }
 .osd.t-dia .btn.sel { background: #1f4fe0; color: #fff; }
+.osd.t-dia .btn.sel .hole { stroke: #1f4fe0; }
+.osd.t-dia .vcard { border-radius: 2rem; }
+.osd.t-dia .vshot { border-radius: 1.4rem; background-color: #b9cbf2; }
+.osd.t-dia .vcard.sel { background: #1f4fe0; color: #fff; }
+.osd.t-dia .vcard.sel > span { color: #d5e0ff; }
 .osd.t-dia .osd-num { color: #1f4fe0; }
 .osd.t-dia .osd-meta { color: #4d5e80; }
 .osd.t-dia .osd-meta i { background: #9fb0d3; }
