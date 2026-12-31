@@ -6,22 +6,25 @@ Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo 
 
 | Tecla | Qué hace |
 | --- | --- |
-| CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Si transmite, se ve el vivo; si no, su último video, ya empezado |
-| OK | Muestra la barra del canal, con los controles y sus otros videos |
-| Volver | Abre el menú y lo cierra. Con la barra abierta, la oculta |
-| ◀ ▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
+| CH ▲ ▼ | Cambia de canal, también con la barra a la vista. Si transmite, se ve el vivo; si no, su último video, ya empezado |
+| Flechas | Muestran la barra del canal y la recorren. No cambian de canal |
+| OK | Muestra la barra y elige lo señalado |
+| Volver | Oculta la barra. Sin ella, abre el menú y lo cierra |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
 | Verde | Busca canales en vivo |
-| Amarillo | Agrega el canal a una lista propia |
+| Amarillo | Agrega el canal a un tema |
 | Azul | Vuelve al canal anterior |
 | Play/Pausa | Pausa y sigue donde quedó. En un vivo, **Volver al vivo** alcanza el presente |
+| ◀◀ ▶▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
+
+Después del último canal de un tema, CH ▲ sigue con el primero del tema siguiente, en el orden del menú; antes del primero, CH ▼ pasa al último del anterior. Los temas ocultos y los vacíos se saltan.
 
 ## La barra del canal
 
 A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
 
-A la derecha están las transmisiones del canal y sus últimos videos. Se llega con ▼ desde los botones, o con ▶ después del último; ◀ ▶ los recorren y OK pone el señalado.
+A la derecha están las transmisiones del canal y sus últimos videos, y ahí parte la selección: ◀ ▶ los recorren y OK pone el señalado. Con ▲ se pasa a la línea de tiempo, donde ◀ ▶ mueven el video de a 10 segundos, y con ▼ a los botones.
 
 La barra se oculta sola a los pocos segundos, y siempre dice qué hacen OK y Volver en ese momento.
 
@@ -31,6 +34,12 @@ El botón **Subtítulos** abre la lista de idiomas, y el elegido queda para los 
 
 En vivo YouTube no traduce: solo están en el idioma del canal, si los ofrece.
 
+## Los vivos
+
+Parten unos 25 segundos detrás del presente. Ese margen queda descargado de antemano, y evita que la imagen se detenga cuando la conexión se pone lenta. Si aun así se corta, el margen crece de a 10 segundos, hasta un minuto. Hay canales que no permiten retroceder su transmisión: esos se ven en el presente, sin margen.
+
+Al salir al inicio de la TV el video se suelta, y al volver se carga de nuevo: el vivo en el presente y el video grabado en el segundo donde quedó.
+
 ## Canales que no están en vivo
 
 Se ve su video más reciente desde un punto al azar de su primer tercio, como quien enciende la televisión con el programa empezado. **Desde el inicio** lo lleva al comienzo, y al volver al canal sigue donde quedó. Cuando termina, sigue el próximo video del canal. Si entretanto el canal empieza a transmitir, la app avisa y la barra ofrece **Ver en vivo**.
@@ -39,17 +48,21 @@ Se ve su video más reciente desde un punto al azar de su primer tercio, como qu
 
 Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra, y nada cambia de canal hasta pulsar OK.
 
-OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otra lista, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
+OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otro tema, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
 
 Al final de la primera columna están las opciones y **Salir**.
 
-## Crear una temática
+## Temas
 
-En el menú, **Crear temática** pide un tema, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
+Todos los temas están juntos, los incluidos y los propios, y con todos se puede hacer lo mismo. **Administrar temas** los muestra en tres columnas: los temas, qué hacer con el señalado y sus canales. Desde ahí se cambian de lugar, se ocultan, se renombran y se les agregan, ordenan o quitan canales. Un tema incluido que cambiaste ofrece **Dejarlo como venía**; los propios se pueden eliminar.
 
-No usa inteligencia artificial ni necesita una cuenta. Cruza varias búsquedas de YouTube, aprende qué palabras comparten los resultados y revisa cada canal: cuánto habla del tema, si sigue activo, si está en vivo y si se deja ver fuera de YouTube. Si un canal también trata otras cosas, la temática muestra solo lo que calza con el tema.
+### Crear un tema
 
-En **Administrar temáticas** se pueden ordenar, ocultar, copiar, renombrar y eliminar, y pedir más canales para una que ya existe. Las que vienen incluidas no se borran, pero se ocultan o se copian para editarlas.
+En el menú, **Crear tema** pregunta de qué quieres ver canales, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
+
+No usa inteligencia artificial ni necesita una cuenta. Cruza varias búsquedas de YouTube, aprende qué palabras comparten los resultados y revisa cada canal: cuánto habla del tema, si sigue activo, si está en vivo y si se deja ver fuera de YouTube. Si un canal también trata otras cosas, se muestra solo lo que calza con el tema.
+
+**Sugerir canales**, en el administrador, hace lo mismo para un tema que ya existe.
 
 ## Instalar en la TV
 
@@ -74,23 +87,23 @@ Para que se abra solo al entrar a TizenBrew, elígelo como módulo de inicio aut
 
 `powershell -ExecutionPolicy Bypass -File tools\build-wgt.ps1` genera `dist\TubeLive.wgt`, una app independiente. El paquete va sin firma: [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) lo firma con tu cuenta Samsung y lo instala con **Install a file…**. TizenBrew Installer no sirve para esto en TVs anteriores a Tizen 7 (2022 o antes), porque envía el paquete sin firmar.
 
-Para actualizar, sube el número de `version` en `package.json`, genera el paquete de nuevo e instálalo encima desde el mismo PC. Con otro certificado la TV obliga a borrar la app, incluidas las listas propias.
+Para actualizar, sube el número de `version` en `package.json`, genera el paquete de nuevo e instálalo encima desde el mismo PC. Con otro certificado la TV obliga a borrar la app, incluidos los temas propios.
 
-## Listas incluidas
+## Temas incluidos
 
-- **Chile:** Chile, Radios de Chile, Streaming de Chile, Podcasts de Chile, Regiones y Congreso, Cámaras de Chile.
+- **Chile:** Chile TV (canales nacionales, Congreso y regiones de norte a sur), Radios de Chile, Podcasts de Chile (también programas por internet), Cámaras de Chile.
 - **Entretención:** Películas y TV, Documentales, Dibujos animados, Humor, Deportes y motores, Cocina.
 - **Noticias:** en español y en inglés.
-- **Música y ambiente:** Música 24/7, Música en español, Para relajarse.
+- **Música y ambiente:** Música (de todos los estilos), Para relajarse.
 - **Mundo:** Mascotas y animales, Naturaleza y espacio, Ciudades y trenes, Fe.
 
 Están en [app/js/channels.js](app/js/channels.js). Cada línea es un canal de YouTube, con su nombre y su ID. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se ve la que tiene más espectadores, o la que calce con el texto `m`; las otras quedan en la tercera columna del menú.
 
-Las temáticas propias y los favoritos se crean desde la TV y quedan guardados en ella.
+Los temas propios, los cambios a los incluidos y los favoritos se hacen desde la TV y quedan guardados en ella.
 
-## Temas gráficos
+## Aspecto
 
-**Configuración** está al final de la primera columna del menú: subiendo (▲) desde la primera lista se llega antes. Hay dos temas: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
+**Configuración** está al final de la primera columna del menú: subiendo (▲) desde el primer tema se llega antes. Hay dos aspectos: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
 
 Los colores y formas están en [app/css/themes.css](app/css/themes.css) y la lista en [app/js/themes.js](app/js/themes.js).
 
@@ -120,8 +133,8 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | `app/js/icons.js` | Íconos de los botones |
 | `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
 | `app/js/discover.js` | Propone canales para un tema |
-| `app/js/store.js` | Favoritos, temáticas propias, su orden, el idioma de los subtítulos y el tema gráfico |
-| `app/js/themes.js`, `app/css/themes.css` | Temas gráficos |
+| `app/js/store.js` | Favoritos, temas propios, cambios a los incluidos, su orden, el idioma de los subtítulos y el aspecto |
+| `app/js/themes.js`, `app/css/themes.css` | Los dos aspectos |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |
 | `tools/build-wgt.ps1` | Genera `dist/TubeLive.wgt` |

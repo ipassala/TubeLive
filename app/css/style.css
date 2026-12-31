@@ -74,6 +74,14 @@ body {
 .vcard > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.9rem; line-height: 2.4rem; color: #b9c8c5; }
 .vcard.sel { background: #f3eee0; color: #06181c; }
 .vcard.sel > span { color: #3f5658; }
+/* Los que vienen en camino. Solo cambia la opacidad: no le cuesta nada a la TV mientras decodifica. */
+.vcard.ghost { cursor: default; animation: ghost 1.4s ease-in-out infinite; }
+.vcard.ghost.g1 { animation-delay: -1.24s; } .vcard.ghost.g2 { animation-delay: -1.08s; }
+.vcard.ghost.g3 { animation-delay: -.92s; } .vcard.ghost.g4 { animation-delay: -.76s; }
+.ghost .vshot, .ghost strong, .vcard.ghost > span { background: #3f6b72; }
+.ghost strong { height: 2rem; margin-top: 1.2rem; border-radius: .5rem; }
+.vcard.ghost > span { width: 60%; height: 1.7rem; margin-top: 1rem; border-radius: .5rem; }
+@keyframes ghost { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 /* Línea de tiempo: recorrida hasta la perilla. En vivo, el extremo derecho es el presente. */
 .osd-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 3rem; margin-top: 1.2rem; font-size: 2.2rem; }
 .osd-line.off { visibility: hidden; }
@@ -157,6 +165,29 @@ body {
 .guide-now .logo { width: 6.4rem; height: 6.4rem; }
 .guide-now .osd-name { font-size: 5.2rem; }
 .guide-now p { margin-top: 1.4rem; font-size: 2.8rem; line-height: 1.35; }
+/* Administrador de temas: las mismas tres columnas, con más lugar para la primera. */
+.manager { background: linear-gradient(90deg, rgba(6, 24, 28, .93) 47rem, rgba(11, 36, 41, .9) 47rem, rgba(11, 36, 41, .9) 111rem, rgba(6, 24, 28, .84) 111rem); }
+.manager-lists { position: absolute; top: 5rem; bottom: 4rem; left: 3rem; width: 41.5rem; }
+.manager-actions { position: absolute; top: 5rem; bottom: 4rem; left: 49.5rem; width: 59rem; }
+.manager-channels { position: absolute; top: 5rem; bottom: 4rem; left: 113.5rem; width: 75rem; }
+.manager .viewport { position: absolute; top: 8.4rem; bottom: 0; left: 0; right: 0; }
+.manager .manager-channels .viewport { bottom: 5rem; }
+.manager > .panel-foot { position: absolute; left: 113.5rem; bottom: 4rem; }
+.manager-lists .row { min-height: 6rem; }
+.manager-lists .row.off > span { opacity: .55; }
+.manager-about { height: 6rem; padding: 0 2.4rem; font-size: 2.6rem; color: #b9c8c5; }
+.manager svg { width: 3.2rem; height: 3.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+.manager svg .f { fill: currentColor; stroke: none; }
+.manager .grab { color: inherit !important; }
+.row.act { min-height: 10rem; margin-bottom: .6rem; }
+.act svg { -webkit-flex: none; flex: none; width: 4rem; height: 4rem; margin-right: 2.4rem; }
+.act > div { -webkit-flex: 1; flex: 1; min-width: 0; }
+.act strong, .act em { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-style: normal; }
+.act strong { font-size: 3rem; font-weight: 600; }
+.act em { font-size: 2.2rem; color: #b9c8c5; }
+.act.sel em { color: #3f5658; }
+.manager .ch { height: 8.4rem; }
+.manager .ch > b { width: 6rem; font-size: 4rem; }
 .toast, .dial { z-index: 2; }
 /* Ficha de un canal, a la izquierda y con el video a la vista. */
 .page { position: absolute; top: 0; left: 0; bottom: 0; width: 146rem; background: rgba(6, 24, 28, .96); }
@@ -227,15 +258,12 @@ input::-webkit-input-placeholder { color: #8fa6a6; }
 .theme-text em { font-style: normal; font-size: 2.3rem; opacity: .75; }
 .theme-text i { float: right; font-style: normal; font-size: 2.2rem; font-weight: 600; }
 
-/* --------------------- administrador de temáticas y propuesta de canales */
+/* ------------------------------------------------ propuesta de canales */
 .sheet .viewport { position: absolute; top: 19.4rem; bottom: 11rem; left: 9.6rem; right: 9.6rem; }
 .sheet .panel-foot { position: absolute; bottom: 5rem; left: 9.6rem; margin: 0; }
 .sheet .panel-head { padding-right: 60rem; }
 .sheet-text { height: 3.6rem; padding: 0 2.4rem; font-size: 2.6rem; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sheet .row > span:first-child { -webkit-flex: none; flex: none; width: 52rem; }
-.sheet .row small { -webkit-flex: 1; flex: 1; margin: 0; }
-.sheet .row small + small { -webkit-flex: none; flex: none; }
-.sheet .row.off > span { opacity: .5; }
+
 .sheet .ch > b { width: 6rem; font-size: 4rem; }
 .sheet .ch.off > div, .sheet .ch.off .logo { opacity: .5; }
 .sheet .ch small { -webkit-flex: none; flex: none; }

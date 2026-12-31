@@ -29,10 +29,6 @@
             function say(text) { document.getElementById('msg').textContent = text; }
             function exit() { try { window.tizen.application.getCurrentApplication().exit(); } catch (e) { } }
 
-            // Al salir, la app vuelve atrás en el historial hasta esta página.
-            window.addEventListener('pageshow', function (ev) { if (ev.persisted) exit(); });
-            try { if (sessionStorage.getItem('opened')) return exit(); } catch (e) { }
-
             KEYS.forEach(function (key) {
                 try { window.tizen.tvinputdevice.registerKey(key); } catch (e) { }
             });
@@ -87,7 +83,14 @@
                 if (ev.keyCode === 10009) exit();
                 else if (ev.keyCode === 13 && failed) start();
             });
-            start();
+
+            // La app vuelve atrás en el historial hasta esta página para salir, y también si la TV
+            // detuvo el servicio mientras estaba en segundo plano: entonces se parte de nuevo.
+            function back() { ping(function (ok) { if (ok) exit(); else start(); }); }
+            window.addEventListener('pageshow', function (ev) { if (ev.persisted) back(); });
+            var opened = false;
+            try { opened = !!sessionStorage.getItem('opened'); } catch (e) { }
+            if (opened) back(); else start();
         })();
     </script>
 </body>

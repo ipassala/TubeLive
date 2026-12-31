@@ -14,6 +14,17 @@
     var ONLY_CHANNELS = 'EgIQAg==';               // canales,
     var ONLY_VIDEOS = 'EgYIBBABGAI=';             // y videos de más de 20 minutos de este mes
 
+    /*
+     * Lo que se usa de una pestaña de canal. Sin esto YouTube manda cerca de 800 KB, y en la TV
+     * recibirlos y leerlos se nota. sectionListRenderer va completo: es la portada, que YouTube
+     * entrega cuando el canal no tiene esa pestaña y puede venir armada de varias formas.
+     */
+    var FIELDS = 'contents.twoColumnBrowseResultsRenderer.tabs.tabRenderer.content(sectionListRenderer,' +
+        'richGridRenderer.contents.richItemRenderer.content(' +
+        'lockupViewModel(contentId,contentImage,metadata.lockupMetadataViewModel(title,metadata)),' +
+        'videoRenderer(videoId,title,thumbnailOverlays,badges,ownerText,longBylineText,viewCountText))),' +
+        'metadata.channelMetadataRenderer(title,avatar)';
+
     // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
     var STARTUP = 10000;
     var opened = Date.now();
@@ -26,6 +37,41 @@
             }
             cb(err, data);
         });
+    }
+
+    // Una pestaña de un canal, solo con lo necesario. Si así no llega nada, la pide completa: puede que
+    // YouTube haya cambiado cómo la arma.
+    function tab(channelId, params, cb) {
+        function whole() { call('browse', { browseId: channelId, params: params }, cb); }
+        if (!FIELDS) return whole();
+        // Dentro de context: un servicio de una versión anterior lo ignora.
+        call('browse', { browseId: channelId, params: params, context: { fields: FIELDS } }, function (err, data) {
+            if (err === 'http 400') { FIELDS = ''; return whole(); }
+            if (err) return cb(err);
+            var some = find(data, 'lockupViewModel', []).length || find(data, 'videoRenderer', []).length;
+            if (some) cb(null, data); else whole();
+        });
+    }
+
+    // Al volver a la app, la TV pudo haber detenido el servicio. cb(true) apenas responde y cb(false) si
+    // en unos segundos no lo hace.
+    function wake(cb) {
+        opened = Date.now();
+        serviceUp = false;
+        (function ping() {
+            var xhr = new XMLHttpRequest(), answered = false;
+            function again() {
+                if (answered) return;
+                answered = true;
+                if (Date.now() - opened > 5000) cb(false); else setTimeout(ping, 500);
+            }
+            xhr.open('GET', API + '/ping', true);
+            xhr.timeout = 2000;
+            xhr.onload = function () { answered = true; serviceUp = true; cb(true); };
+            xhr.onerror = again;
+            xhr.ontimeout = again;
+            xhr.send();
+        })();
     }
 
     function send(endpoint, payload, cb) {
@@ -158,7 +204,7 @@
 
     // cb(err, [{id, title, minutes, when, age}]) con los últimos videos subidos por el canal.
     function videos(channelId, cb) {
-        call('browse', { browseId: channelId, params: VIDEOS_TAB }, function (err, data) {
+        tab(channelId, VIDEOS_TAB, function (err, data) {
             if (err) return cb(err);
             cb(null, parseEpisodes(data));
         });
@@ -219,10 +265,18 @@
         });
     }
 
+    // cb(segundos) con la hora en que empezó una transmisión, o cb(0) si no se pudo saber.
+    function began(videoId, cb) {
+        var fields = 'microformat.playerMicroformatRenderer.liveBroadcastDetails.startTimestamp';
+        call('player', { videoId: videoId, context: { fields: fields } }, function (err, data) {
+            cb(err ? 0 : Date.parse(find(data, 'startTimestamp', [])[0] || '') / 1000 || 0);
+        });
+    }
+
     // cb(err, { name, avatar, lives: [{id, title, viewers}], past }) con los lives de mayor a menor
     // audiencia. past son las transmisiones terminadas, en el formato de videos().
     function channel(channelId, cb) {
-        call('browse', { browseId: channelId, params: STREAMS_TAB }, function (err, data) {
+        tab(channelId, STREAMS_TAB, function (err, data) {
             if (err) return cb(err);
             var meta = (data.metadata || {}).channelMetadataRenderer || {};
             var thumbs = (meta.avatar || {}).thumbnails || [];
@@ -290,7 +344,7 @@
         return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
     // Una entrada con "only" pide solo lo que hable de esas palabras: sirve para poner en
-    // una temática un canal que también trata otras cosas.
+    // un tema un canal que también trata otras cosas.
     function about(title, entry) {
         return !entry.only || new RegExp('\\b(' + entry.only + ')', 'i').test(plain(title));
     }
@@ -320,6 +374,7 @@
     }
 
     TL.yt = {
+        wake: wake,
         channel: channel,
         videos: videos,
         programs: programs,
@@ -328,6 +383,7 @@
         searchChannels: searchChannels,
         searchVideos: searchVideos,
         embeddable: embeddable,
+        began: began,
         pick: pick,
         about: about,
         plain: plain,

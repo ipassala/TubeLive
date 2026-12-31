@@ -2,7 +2,7 @@
  * Servicio local de TubeLive. TizenBrew lo ejecuta en el Node de la TV.
  *
  * YouTube no permite que una página web de otro origen consulte su API interna (CORS),
- * así que este proxy reenvía solo tres consultas de lectura y averigua si un video se puede
+ * así que este proxy reenvía solo cuatro consultas de lectura y averigua si un video se puede
  * ver fuera de YouTube. El resto de la lógica está en app/js/youtube.js.
  *
  * Tizen 3 trae Node 4: usar solo ES5 y módulos nativos.
@@ -16,7 +16,7 @@
     var PORT = 8099;
     var MAX_BODY = 32 * 1024;
     var MAX_PAGE = 2 * 1024 * 1024;
-    var ALLOWED = { 'search': true, 'browse': true, 'navigation/resolve_url': true };
+    var ALLOWED = { 'search': true, 'browse': true, 'player': true, 'navigation/resolve_url': true };
     var LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
     var CLIENT = { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'es', gl: 'CL' };
     var USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -31,21 +31,25 @@
     }
 
     function forward(endpoint, payload, res) {
+        // La app dice qué partes de la respuesta le sirven: así pesa cuatro veces menos.
+        var fields = String((payload.context || {}).fields || '');
         payload.context = { client: CLIENT };
         // new Buffer y no Buffer.from: el Node 4.4 de Tizen 3 no acepta textos en Buffer.from.
         var body = new Buffer(JSON.stringify(payload), 'utf8');
+        var headers = {
+            'Content-Type': 'application/json',
+            'Content-Length': body.length,
+            'Accept-Encoding': 'gzip',
+            'User-Agent': USER_AGENT
+        };
+        if (/^[\w.,()]+$/.test(fields)) headers['X-Goog-FieldMask'] = fields;
 
         var upstream = https.request({
             hostname: 'www.youtube.com',
             path: '/youtubei/v1/' + endpoint + '?prettyPrint=false',
             method: 'POST',
             agent: agent,
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': body.length,
-                'Accept-Encoding': 'gzip',
-                'User-Agent': USER_AGENT
-            }
+            headers: headers
         }, function (reply) {
             res.statusCode = reply.statusCode;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');

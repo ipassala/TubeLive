@@ -6,7 +6,23 @@
     'use strict';
     window.TL = window.TL || {};
 
+    /*
+     * Los vivos se ven un poco detrás del presente. Pegado a él, YouTube alcanza a guardar pocos
+     * segundos y cualquier baja de la red detiene la imagen; más atrás guarda hasta 30. Si igual se
+     * detienen, el margen crece. Para el resto de la app, ese punto es "el vivo".
+     */
+    var MARGIN = 25, MARGIN_MAX = 60;
     var LIVE_EDGE = 8;      // segundos de atraso con que un vivo se sigue considerando al día
+    var STUCK = 20000;      // ms sin avanzar para dar por perdido el reproductor y armarlo de nuevo
+
+    var margin = MARGIN;    // cuánto detrás del presente parten los vivos
+    var lag = MARGIN;       // y cuánto quedó el que se está viendo: ese punto es "el vivo"
+    var edges = {};         // videoId -> {end, at}: por dónde iba cada vivo, y cuándo se supo. Avanza con el reloj
+    var placing = null;
+    var sought = 0;         // último salto, para no confundirlo con un corte
+    var stalled = 0;
+    var last = {};          // última orden, para repetirla si el reproductor se pierde
+    var pulse = { at: 0, pos: -1, tries: 0, started: false };
 
     var player = null;
     var ready = false;      // el reproductor acepta órdenes
@@ -19,7 +35,7 @@
     var wantPause = false;  // la pausa la pidió el usuario
     var pausedAt = 0;
     var kick = null;
-    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop, captions: noop };
+    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop, captions: noop, edge: noop };
 
     function noop() { }
 
@@ -31,7 +47,8 @@
             },
             onStateChange: function (e) {
                 if (e.data !== 2) pausedAt = 0;
-                if (e.data === 1) { clearTimeout(kick); on.playing(currentId()); applyCaptions(false); }
+                noteStall(e.data);
+                if (e.data === 1) { clearTimeout(kick); pulse.started = true; on.playing(currentId()); applyCaptions(false); }
                 else if (e.data === 0) on.ended();
                 else if (e.data === 2) {
                     pausedAt = pausedAt || Date.now();
@@ -58,6 +75,80 @@
 
     function currentId() {
         try { return player.getVideoData().video_id || ''; } catch (e) { return ''; }
+    }
+
+    function seek(seconds) {
+        sought = Date.now();
+        player.seekTo(seconds, true);
+    }
+
+    // ------------------------------------------------- margen de los vivos
+
+    // Lo más adelante que se puede ir, contando lo que avanzó la transmisión durante una pausa.
+    function edge(s) { return s.seekableEnd + (pausedAt ? (Date.now() - pausedAt) / 1000 : 0); }
+    // progressState no está documentado: sin él no hay margen y todo lo demás funciona igual.
+    function progress() { return (player && (player.playerInfo || {}).progressState) || {}; }
+    // Hay transmisiones que no dejan retroceder, o que recién empiezan.
+    function movable(s) {
+        return (player.getVideoData() || {}).allowLiveDvr !== false && s.seekableEnd - s.seekableStart > margin + 60;
+    }
+    // Si no se sabía por dónde iba, el vivo parte en el presente: apenas se sabe, y antes de que se vea,
+    // se retrocede. Eso demora un poco más; la próxima vez parte directo en su lugar.
+    function stepBack() {
+        var id = asked, tries = 0, reset = false;
+        clearInterval(placing);
+        placing = setInterval(function () {
+            if (++tries > 240 || recorded || id !== asked) return clearInterval(placing);
+            if (!ready || currentId() !== id) return;
+            var s = progress();
+            // Al comienzo todavía están los datos del video anterior.
+            if (!s.seekableEnd) { reset = true; return; }
+            if (!(s.current > 0) || (!reset && tries < 20)) return;
+            clearInterval(placing);
+            if (!movable(s)) return;
+            edges[id] = { end: Math.round(s.seekableEnd), at: Date.now() };
+            on.edge(id, edges[id]);
+            var late = s.seekableEnd - s.current;
+            lag = late;
+            if (late < margin - 12 || late > margin + 30) { lag = margin; seek(s.seekableEnd - lag); }
+        }, 50);
+    }
+    // Un vivo que se detuvo sin que nadie lo moviera: los siguientes parten con más margen.
+    function noteStall(state) {
+        if (state === 3) { if (pulse.started && !recorded && Date.now() - sought > 4000) stalled = Date.now(); return; }
+        if (state === 1 && stalled && Date.now() - stalled > 700) {
+            var s = progress();
+            margin = Math.min(MARGIN_MAX, margin + 10);
+            // Lo que se atrasó por el corte es ahora su margen.
+            if (s.seekableEnd && movable(s)) lag = Math.max(lag, Math.min(lag + 40, s.seekableEnd - s.current));
+        }
+        stalled = 0;
+    }
+
+    // -------------------------------------------------------- vigilancia
+
+    // Si el video deja de avanzar y nadie lo detuvo (la red se cortó, la TV le quitó el decodificador),
+    // se arma el reproductor de nuevo en el mismo punto. Un aviso publicitario también lo detiene: por
+    // eso solo se apura cuando está cargando.
+    function watchdog() {
+        var now = Date.now();
+        if (!asked || wantPause || document.hidden) { pulse.at = now; return; }
+        var pos = -1, state = 3;
+        if (ready) { try { pos = player.getCurrentTime(); state = player.getPlayerState(); } catch (e) { } }
+        if (state === 0 || (pos !== pulse.pos && ready)) {
+            // Un minuto entero andando bien: borrón y cuenta nueva.
+            if (state === 1 && pulse.tries && now - pulse.rebuilt > 60000) pulse.tries = 0;
+            pulse.pos = pos;
+            pulse.at = now;
+            return;
+        }
+        if (now - pulse.at < (state === 3 ? STUCK : STUCK * 2.5) * (pulse.tries + 1) || pulse.tries >= 4) return;
+        pulse.tries++;
+        pulse.rebuilt = pulse.at = now;
+        var cmd = { video: last.video, channel: last.channel, start: recorded ? Math.floor(pulse.pos > 0 ? pulse.pos : last.start || 0) : 0 };
+        if (!recorded) margin = Math.min(MARGIN_MAX, margin + 10);
+        rebuild(cmd);
+        if (!recorded) stepBack();
     }
 
     function rebuild(cmd) {
@@ -91,16 +182,27 @@
         wantPause = false;
         pausedAt = 0;
         asked = cmd.video || '';
+        last = cmd;
+        stalled = 0;
+        lag = margin;
+        pulse = { at: Date.now(), pos: -1, tries: 0, started: false };
+        clearInterval(placing);
         if (!apiReady) { pending = cmd; return; }
         if (cmd.stop) {
             if (!player) return rebuild({}); // queda listo para el primer video que se elija
             if (ready) player.stopVideo(); else pending = cmd;
             return;
         }
+        if (!cmd.channel && !recorded) stepBack();
         if (cmd.channel || mode !== 'video' || !player) return rebuild(cmd);
         if (!ready) { pending = cmd; return; }
 
-        player.loadVideoById({ videoId: cmd.video, startSeconds: cmd.start });
+        var known = !recorded && edges[cmd.video];
+        sought = Date.now();
+        player.loadVideoById({
+            videoId: cmd.video,
+            startSeconds: known ? known.end + (Date.now() - known.at) / 1000 - margin : cmd.start
+        });
         // Algunas TVs dejan el video cargado sin partir.
         clearTimeout(kick);
         kick = setTimeout(function () {
@@ -112,23 +214,18 @@
     /*
      * Dónde va el video, en segundos, o null si todavía no se sabe:
      *   { cur, start, end, live, head, seekable }
-     * En un vivo, start y end son lo más atrás y lo más adelante que YouTube deja ir, y head
-     * dice si se está viendo el presente.
+     * En un vivo, start es lo más atrás que YouTube deja ir; end, el presente menos su margen, y
+     * head dice si se está ahí.
      */
     function times() {
         if (!ready || (asked && currentId() !== asked)) return null;
         try {
             var data = player.getVideoData() || {};
-            // progressState no está documentado; sin él queda la duración normal.
-            var s = (player.playerInfo || {}).progressState;
+            var s = progress(), known = s.seekableEnd > s.seekableStart;
             var start = 0, end = player.getDuration() || 0, cur = player.getCurrentTime() || 0;
-            if (s && s.seekableEnd > s.seekableStart) { start = s.seekableStart; end = s.seekableEnd; }
+            if (known) { start = s.seekableStart; end = recorded ? s.seekableEnd : edge(s) - (movable(s) ? lag : 0); }
             if (!end) return null;
-            if (!recorded) {
-                // En pausa YouTube deja de avisar que la transmisión avanza.
-                if (pausedAt) end += (Date.now() - pausedAt) / 1000;
-                if (cur > end) end = cur;
-            }
+            if (!recorded && cur > end) end = cur;
             return {
                 cur: Math.max(start, Math.min(cur, end)), start: start, end: end, live: !recorded,
                 head: !recorded && end - cur < LIVE_EDGE,
@@ -227,10 +324,17 @@
     }
 
     TL.player = {
-        init: function (callbacks) {
+        // known: por dónde iban los vivos que ya se vieron, como los entregó el evento edge.
+        init: function (callbacks, known) {
             for (var k in callbacks) on[k] = callbacks[k];
+            edges = known || {};
             loadApi();
+            setInterval(watchdog, 2000);
         },
+        // Se sabe a qué hora empezó (en segundos) un vivo que todavía no se ve: su video va unos 12
+        // segundos detrás del reloj. Si la transmisión tuvo cortes va más atrás, y YouTube lo corrige.
+        hint: function (videoId, began) { edges[videoId] = { end: Date.now() / 1000 - began - 12, at: Date.now() }; },
+        knows: function (videoId) { return !!edges[videoId]; },
         load: function (videoId) { recorded = false; run({ video: videoId }); },
         // Un video grabado parte desde el segundo indicado.
         loadRecorded: function (videoId, start) { recorded = true; run({ video: videoId, start: start || 0 }); },
@@ -242,14 +346,26 @@
         seek: function (seconds) {
             if (!ready) return;
             pausedAt = pausedAt && Date.now();
-            player.seekTo(seconds, true);
+            seek(seconds);
         },
-        // Un poco más allá del final: YouTube lo ajusta al presente de la transmisión.
+        // Si la transmisión no deja elegir el punto, más allá del final: YouTube lo ajusta al presente.
         toLive: function () {
             if (!ready) return;
+            var s = progress();
             wantPause = false;
-            player.seekTo((times() || { end: player.getDuration() }).end + 60, true);
+            seek(s.seekableEnd ? edge(s) + (movable(s) ? -lag : 60) : player.getDuration() + 60);
             player.playVideo();
+        },
+        // Al salir de la app la TV se queda con el decodificador: se suelta todo y al volver se arma de nuevo.
+        release: function () {
+            clearTimeout(kick);
+            clearInterval(placing);
+            asked = '';
+            mode = '';
+            ready = false;
+            pending = null;
+            if (player) { try { player.destroy(); } catch (e) { } player = null; }
+            document.getElementById('stage').innerHTML = '';
         },
         setRate: function (rate) {
             try { if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate); } catch (e) { }

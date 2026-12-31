@@ -1,5 +1,5 @@
 /*
- * Listas temáticas que vienen con la app. Para cambiarlas basta editar este archivo.
+ * Temas que vienen con la app. Para cambiarlos basta editar este archivo.
  * Cada entrada es un canal de YouTube: si está transmitiendo se ve en vivo y, si no, se ofrecen
  * sus últimos videos.
  *
@@ -14,7 +14,7 @@
 
     TL.PRESETS = [
         {
-            id: 'chile', name: 'Chile', channels: [
+            id: 'chile', name: 'Chile TV', channels: [
                 { n: 'TVN', c: 'UCaVaCaiG6qRzDiJDuEGKOhQ' },
                 { n: 'Mega', c: 'UCEpId-jtRABuZyX6D2z6FZQ' },
                 { n: 'Chilevisión', c: 'UC8EdTmyUaFIfZvVttJ9lgIA' },
@@ -27,7 +27,49 @@
                 { n: 'Cooperativa', c: 'UC13uZwIWmnmBJQuiTJWbVhQ' },
                 { n: 'MegaTiempo', c: 'UCMlbrjJMsxg5KRSLVN-hbeg' },
                 { n: '31 Minutos', c: 'UCJwtKyJIfr31zI077EnQTXg', m: '31 ?minutos' },
-                { n: 'Gran Hermano', c: 'UCrX6emNPo0_2jy1vNje3rxg' }
+                { n: 'Gran Hermano', c: 'UCrX6emNPo0_2jy1vNje3rxg' },
+                // Congreso
+                { n: 'TV Senado', c: 'UC4GJ43VNn4AYfiYa0RBCHQg' },
+                { n: 'Cámara de Diputados', c: 'UCYd5k2TyOyOmUJNx0SH17KA' },
+                // Regiones, de norte a sur
+                { n: 'Municipalidad de Arica', c: 'UCcVtpRl__F8KinypQGhO7VA' },
+                { n: 'Iquique Televisión', c: 'UC1Uqq-BMRc_nkF1xDYR7xKQ' },
+                { n: 'RTC Iquique', c: 'UCZR0fmth8k33hgZ0qaNcdMw' },
+                { n: 'Canal 7 Tocopilla', c: 'UC0K_sXl7rnvsxvZnHh-410w' },
+                { n: 'Antofagasta TV', c: 'UCPPF9v9ISzU_wp8ao2SBfpg' },
+                { n: 'TVN Antofagasta', c: 'UCyK1fnTVRneQTbe_YzQQCzw' },
+                { n: 'Atacama Noticias', c: 'UCCfaUvT9Gbq5TH_3gcrOWJw' },
+                { n: 'MDTV Atacama', c: 'UCKsW6QcKQ2xkr14gH9Jf5wA' },
+                { n: 'TVN Coquimbo', c: 'UCtPuS2Fw7D_mV5KZJK7ZiIA' },
+                { n: 'Mi Radio TV La Serena', c: 'UCflUbt1g29kPG-H9SV5QIyw' },
+                { n: 'UCV TV', c: 'UCn7_t2xpkPIqOCaOwhPnDIA' },
+                { n: 'Quinta Visión', c: 'UCJUYYLIeG_nDFHxak7-ppyw' },
+                { n: 'Girovisual', c: 'UCWJkIrCmaM0Abf7_IbM84Dw' },
+                { n: 'VTV Los Andes', c: 'UCrLZOWYIynXOOGVDmQlLCwQ' },
+                { n: 'Canal 2 San Antonio', c: 'UC5fAKnDU5IVlR854N2jBzaw' },
+                { n: 'Mata o te Rapa Nui', c: 'UCjtD4jRfJDwHy0NnVEM9RNQ' },
+                { n: 'TVN O\'Higgins', c: 'UCFfhQAmUpaJiEJ1e8XVWW7w' },
+                { n: 'TVO San Vicente', c: 'UCJ27FyobM-qUaPGQQKO5JVw' },
+                { n: 'Sextavisión', c: 'UCJ35SI8ql956Ksw5gSb8zxw' },
+                { n: 'TVN Maule', c: 'UCdQcktVHGQy4Fzo6wv2tpiw' },
+                { n: 'UTalca TV', c: 'UCIgDezAuy6jYN2Qf6WH89vg' },
+                { n: 'Canal 1 Chillán', c: 'UCTddesXQ0nyjXcmXe6mgrbA' },
+                { n: 'Canal 9 Bío Bío', c: 'UCUyXwD-J--EZlv90KHyqOUg' },
+                { n: 'TVU Concepción', c: 'UCaPrA09BrT5m_ggp-qXc4nA' },
+                { n: 'TVN Biobío', c: 'UCAVZME065sAKCDhaG1hrt4g' },
+                { n: 'TVN Araucanía', c: 'UCQsKo1SecDgg7scQZuU66-g' },
+                { n: 'TV UCT Temuco', c: 'UCdGQHFBFDJoROOVKTCMsDrA' },
+                { n: 'Pucón TV', c: 'UCqFkqnqS6DhFEwyD2GmqoXA' },
+                { n: 'Valdivia TV', c: 'UChyG_Kuz_nmtThVnj9wS6eg' },
+                { n: 'ATV Valdivia', c: 'UCGOkx7_yZqNqk-1XpqlpGRQ' },
+                { n: 'Osorno TV', c: 'UCVFEFmfTjlKtnz7eloCCdug' },
+                { n: 'Vértice TV Puerto Montt', c: 'UC_oDk5WW0atr50tmhEERxrw' },
+                { n: 'Aysén TV', c: 'UCBVPu6vmh0MmBP0nOKMd9Mg' },
+                { n: 'Coyhaique TV', c: 'UCPpCkFlzRoe9mFAR4bLKcVQ' },
+                { n: 'Pingüino Multimedia', c: 'UC65KUOe02xSJ_uxbTTz0dMQ' },
+                { n: 'TVN Red Austral', c: 'UCoYG24PWQxBBqHs1er8-RKA' },
+                { n: 'ITV Patagonia', c: 'UCrzab0S4lNqFjmv4fQArnTA' },
+                { n: 'umagtv', c: 'UCOLiwIksoxzYz4hGB_kCNyg' }
             ]
         },
         {
@@ -57,28 +99,6 @@
             ]
         },
         {
-            id: 'chile-streaming', name: 'Streaming de Chile', channels: [
-                { n: 'Once', c: 'UCtAgHOoYy1VO7dOOG-9UeBg' },
-                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww' },
-                { n: 'Somos Fabuloso', c: 'UCaQh8FH5ET2bZQ7rBTdFmUw' },
-                { n: 'Turno', c: 'UCoMBIlBDtaxuqUfTLzV6PDQ' },
-                { n: 'Sin Filtros', c: 'UC-nTFv8vp1k9vFqCPqGmv1Q' },
-                { n: 'Yuly', c: 'UCCOy8XWnsWBj2kmrulT6YnA' },
-                { n: 'Porcel TV', c: 'UCMuirEHovhLHe0Z8d92xTWQ' },
-                { n: 'Dantesco Media', c: 'UCw8OGD8evLqVpV6xeKz7DWw' },
-                { n: 'Tevex', c: 'UC_ikcfLiZgPmw5P8Zre8YWg' },
-                { n: 'CNN Chile', c: 'UCpOAcjJNAp0Y0fhznRrXIJQ' },
-                { n: 'La Tercera', c: 'UCEQ_IiWGNvyvwSF3Sd-aQFA' },
-                { n: 'El Mostrador', c: 'UCAOZvFm0xSBcom35r6-mcEA' },
-                { n: 'El Desconcierto', c: 'UCLJP7x6rgYFJMuP59B9LK1A' },
-                { n: 'Diario Financiero', c: 'UClsjSNCR-0KAFw0v5uVMCHQ' },
-                { n: 'UChileTV', c: 'UCL1W3e0pxL1vuO0LokW6erA' },
-                { n: 'Vía X', c: 'UCdxumXNz0uUt_h9POWtR8pQ' },
-                { n: 'Zona Latina', c: 'UC1mxPedvfMZCw48brknNg3g' },
-                { n: 'TV+', c: 'UCZnboDa_k5jxFCGp6jVhpUQ' }
-            ]
-        },
-        {
             id: 'chile-podcasts', name: 'Podcasts de Chile', channels: [
                 { n: 'Tomás Va a Morir', c: 'UChGSXxcUvXES8Q7Le93a8oQ' },
                 { n: 'Vamo a Calmarno', c: 'UCZkQafWjqvkpFUgkU1CAUsQ' },
@@ -97,21 +117,26 @@
                 { n: 'Nico Luengos', c: 'UC2UsNVJMSb9FUuZoRYIrzEQ' },
                 { n: 'Arturo Vidal', c: 'UCXzyR2pGwwxnnCKcCkRVLUA' },
                 { n: 'Cómo te lo Explico', c: 'UCPIRMaZ1U_5s0UeXQWfSP0g' },
-                { n: 'Chile Podcast', c: 'UCHNGefBZUsgZXGmI16iVoxg' }
-            ]
-        },
-        {
-            id: 'chile-regiones', name: 'Regiones y Congreso', channels: [
-                { n: 'TV Senado', c: 'UC4GJ43VNn4AYfiYa0RBCHQg' },
-                { n: 'Cámara de Diputados', c: 'UCYd5k2TyOyOmUJNx0SH17KA' },
-                { n: 'RTC Iquique', c: 'UCZR0fmth8k33hgZ0qaNcdMw' },
-                { n: 'Antofagasta TV', c: 'UCPPF9v9ISzU_wp8ao2SBfpg' },
-                { n: 'Canal 2 San Antonio', c: 'UC5fAKnDU5IVlR854N2jBzaw' },
-                { n: 'UCV TV', c: 'UCn7_t2xpkPIqOCaOwhPnDIA' },
-                { n: 'Canal 9 Bío Bío', c: 'UCUyXwD-J--EZlv90KHyqOUg' },
-                { n: 'TVU Concepción', c: 'UCaPrA09BrT5m_ggp-qXc4nA' },
-                { n: 'ITV Patagonia', c: 'UCrzab0S4lNqFjmv4fQArnTA' },
-                { n: 'umagtv', c: 'UCOLiwIksoxzYz4hGB_kCNyg' }
+                { n: 'Chile Podcast', c: 'UCHNGefBZUsgZXGmI16iVoxg' },
+                // Programas y canales que transmiten por internet
+                { n: 'Once', c: 'UCtAgHOoYy1VO7dOOG-9UeBg' },
+                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww' },
+                { n: 'Somos Fabuloso', c: 'UCaQh8FH5ET2bZQ7rBTdFmUw' },
+                { n: 'Turno', c: 'UCoMBIlBDtaxuqUfTLzV6PDQ' },
+                { n: 'Sin Filtros', c: 'UC-nTFv8vp1k9vFqCPqGmv1Q' },
+                { n: 'Yuly', c: 'UCCOy8XWnsWBj2kmrulT6YnA' },
+                { n: 'Porcel TV', c: 'UCMuirEHovhLHe0Z8d92xTWQ' },
+                { n: 'Dantesco Media', c: 'UCw8OGD8evLqVpV6xeKz7DWw' },
+                { n: 'Tevex', c: 'UC_ikcfLiZgPmw5P8Zre8YWg' },
+                { n: 'CNN Chile', c: 'UCpOAcjJNAp0Y0fhznRrXIJQ' },
+                { n: 'La Tercera', c: 'UCEQ_IiWGNvyvwSF3Sd-aQFA' },
+                { n: 'El Mostrador', c: 'UCAOZvFm0xSBcom35r6-mcEA' },
+                { n: 'El Desconcierto', c: 'UCLJP7x6rgYFJMuP59B9LK1A' },
+                { n: 'Diario Financiero', c: 'UClsjSNCR-0KAFw0v5uVMCHQ' },
+                { n: 'UChileTV', c: 'UCL1W3e0pxL1vuO0LokW6erA' },
+                { n: 'Vía X', c: 'UCdxumXNz0uUt_h9POWtR8pQ' },
+                { n: 'Zona Latina', c: 'UC1mxPedvfMZCw48brknNg3g' },
+                { n: 'TV+', c: 'UCZnboDa_k5jxFCGp6jVhpUQ' }
             ]
         },
         {
@@ -241,27 +266,55 @@
             ]
         },
         {
-            id: 'musica', name: 'Música 24/7', channels: [
-                { n: 'Lofi Girl', c: 'UCSJ4gkVC6NrvII8umztf0Ow', m: 'lofi hip ?hop' },
-                { n: 'Chillhop', c: 'UCOxqgCwgOqC2lMqC5PYz_Dg' },
+            id: 'musica', name: 'Música', channels: [
+                // En español
+                { n: 'Quiero Música', c: 'UC_-fqnv3Rp8k9VJ06_aDIHg' },
+                { n: 'FM Vida', c: 'UCAFrs1tFvZB0WclEiU03DnA' },
+                { n: 'Vale 97.5', c: 'UC1Oa7gHuqzGHB90FPb0ssPA' },
+                { n: 'La Pop 101.5', c: 'UCtc_WjDRwCrZSEq2WEwD7XQ' },
+                { n: 'Mega 98.3', c: 'UCtloZ7xFNO9O114pkoV9a5g' },
+                { n: 'Rock en español', c: 'UC8frCloHh40Au1bmdTDQb_A' },
+                { n: 'Reggaetón', c: 'UCqqrHrBEoX0Ulzwd0dXtQQg' },
+                { n: 'Cumbia ViVa!', c: 'UCccwrZ_NaVSnQzU-kUbur7A' },
+                { n: 'Cumbias clásicas', c: 'UCxenq2bHPNitISFjlzlfguQ' },
+                { n: 'Salsa y jazz latino', c: 'UCimq6i2D_2xNs2cWMZX7daQ' },
+                { n: 'Bachata', c: 'UCmuMlbMwomf-RcvG9y4tqJA' },
+                { n: 'Boleros', c: 'UCubnMk2Td9-IC24iC8fLArA' },
+                { n: 'Banda MS', c: 'UCV6ZlWpVitOcQvaL_RFgu5w' },
+                { n: 'Inti-Illimani', c: 'UCPu0kuRIsTR2ctqlYjC7M8Q' },
+                // Rock, blues y country
                 { n: 'Rock FM', c: 'UCx3H_0xNy6vB_RUtG-_7Hhw', m: 'Rock Classics' },
                 { n: 'Hits 70s y 80s', c: 'UCdi-sBYfs6v76OPfeiiec8w', m: '70s 80s' },
+                { n: 'Metal: Wacken', c: 'UCvQT6N9nu2BJ-lJuMg1jEZQ' },
+                { n: 'Blues Radio', c: 'UCbzOT-iuTHKN4O6FU1Y1Qmg' },
+                { n: 'Country y folk', c: 'UCjvO9OjMSsaZxVKhMwVCpiQ' },
+                // Sesiones en vivo, soul, reggae, rap y K-pop
+                { n: 'Tiny Desk (NPR)', c: 'UC4eYXhJI4-7wSWc8UNRwD4A' },
+                { n: 'COLORS', c: 'UC2Qw1dzXDBAZPwS7zm37g8g' },
+                { n: 'Sofar Sounds', c: 'UCRLZb8PpI9N7COmYqHiDH7A' },
+                { n: 'Indie: Audiotree', c: 'UCWjmAUHmajb1-eo5WKk_22A' },
+                { n: 'Soul y funk', c: 'UCbBJW2PeEue8srqYImS86UA' },
+                { n: 'Reggae: Sugarshack', c: 'UCSHfOL-Ke32Qi7Sn9_BGTqg' },
+                { n: 'Freestyle: Red Bull Batalla', c: 'UCRRtRg9N0R0WHZcyPZGiLKg' },
+                { n: 'K-pop', c: 'UCweOkPb1wVVH0Q0Tlj4a5Pw' },
+                { n: 'Playing For Change', c: 'UCn25nZ12HEZq_w_m_1DmbbA' },
+                // Electrónica y para acompañar
+                { n: 'House: Good Life Radio', c: 'UChs0pSaEoNLV4mevBFGaoKA' },
+                { n: 'Trance: Armin van Buuren', c: 'UCalCDSmZAYD73tqVZ4l8yJg' },
+                { n: 'Drum and bass: Liquicity', c: 'UCSXm6c-n6lsjtyjvdD0bFVw' },
+                { n: 'Electrónica: NCS', c: 'UC_aEa8K-EOJ3D6gOs7HcyNg' },
+                { n: 'Nightride FM', c: 'UCJ80_CMnIOrKtMyFbIFIQ7A' },
+                { n: 'Lofi Girl', c: 'UCSJ4gkVC6NrvII8umztf0Ow', m: 'lofi hip ?hop' },
+                { n: 'Chillhop', c: 'UCOxqgCwgOqC2lMqC5PYz_Dg' },
+                // Jazz y clásica
                 { n: 'Cafe Jazz', c: 'UCJhjE7wbdYAae1G25m0tHAA', m: 'jazz' },
                 { n: 'Jazz noir', c: 'UCw-beZQ5Q0eByuueJFjlziA' },
+                { n: 'Jazz en vivo: Emmet Cohen', c: 'UCuKBb--0F0qT_deSpMLsFRA' },
                 { n: 'Clásica junto al fuego', c: 'UCFd5q5UWWV0RpSpPkTFOtRg' },
-                { n: 'Nightride FM', c: 'UCJ80_CMnIOrKtMyFbIFIQ7A' }
-            ]
-        },
-        {
-            id: 'musica-latina', name: 'Música en español', channels: [
-                { n: 'Quiero Música', c: 'UC_-fqnv3Rp8k9VJ06_aDIHg' },
-                { n: 'Mega 98.3', c: 'UCtloZ7xFNO9O114pkoV9a5g' },
-                { n: 'FM Vida', c: 'UCAFrs1tFvZB0WclEiU03DnA' },
-                { n: 'La Pop 101.5', c: 'UCtc_WjDRwCrZSEq2WEwD7XQ' },
-                { n: 'Vale 97.5', c: 'UC1Oa7gHuqzGHB90FPb0ssPA' },
-                { n: 'Boleros', c: 'UCubnMk2Td9-IC24iC8fLArA' },
-                { n: 'Bachata', c: 'UCmuMlbMwomf-RcvG9y4tqJA' },
-                { n: 'Salsa y jazz latino', c: 'UCimq6i2D_2xNs2cWMZX7daQ' }
+                { n: 'Clásica: DW', c: 'UC_kqgIRwOD3XCZXXr4B6bPQ' },
+                { n: 'Conciertos ARTE', c: 'UC-smeLB9AnOTeypr1YyjJ3A' },
+                { n: 'Orquesta y cine: DR', c: 'UCGtAoge4_OloSgbXMyoh5vw' },
+                { n: 'Ópera: OperaVision', c: 'UCBTlXPAfOx300RZfWNw8-qg' }
             ]
         },
         {

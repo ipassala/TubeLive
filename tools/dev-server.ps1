@@ -17,14 +17,16 @@ $handler = {
         if ($req.Url.Port -eq 8099) {
             $origin = $req.Headers['Origin']
             if ($origin -match '^http://(127\.0\.0\.1|localhost)(:\d+)?$') { $res.AddHeader('Access-Control-Allow-Origin', $origin) }
-            if ($req.HttpMethod -eq 'POST' -and $path -match '^/yt/(search|browse|navigation/resolve_url)$') {
+            if ($req.HttpMethod -eq 'POST' -and $path -match '^/yt/(search|browse|player|navigation/resolve_url)$') {
                 $endpoint = $matches[1]
                 $body = (New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
+                $fields = if ($body.context) { $body.context.fields }
                 $client = @{ client = @{ clientName = 'WEB'; clientVersion = '2.20250101.00.00'; hl = 'es'; gl = 'CL' } }
                 $body | Add-Member -NotePropertyName context -NotePropertyValue $client -Force
                 $w = [Net.HttpWebRequest]::Create("https://www.youtube.com/youtubei/v1/$endpoint`?prettyPrint=false")
                 $w.Method = 'POST'; $w.ContentType = 'application/json'; $w.AutomaticDecompression = 'GZip'; $w.Timeout = 9000
                 $w.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+                if ($fields) { $w.Headers.Add('X-Goog-FieldMask', $fields) }
                 $out = [Text.Encoding]::UTF8.GetBytes(($body | ConvertTo-Json -Depth 10 -Compress))
                 $s = $w.GetRequestStream(); $s.Write($out, 0, $out.Length); $s.Close()
                 try { $reply = $w.GetResponse() }
