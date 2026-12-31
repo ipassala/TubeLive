@@ -7,63 +7,96 @@
     <!-- YouTube exige saber desde qué origen se reproduce (error 153 si falta). -->
     <meta name="referrer" content="origin">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/themes.css">
 </head>
 <body tabindex="-1">
     <div id="stage"></div>
-    <div id="poster"></div>
+    <div id="poster" class="poster skin"></div>
 
-    <div id="notice" class="hidden">
-        <div id="notice-title"></div>
-        <div id="notice-text"></div>
+    <div id="notice" class="notice skin hidden">
+        <div id="notice-title" class="notice-title"></div>
+        <div id="notice-text" class="notice-text"></div>
     </div>
 
-    <div id="osd" class="hidden">
-        <div id="osd-num"></div>
-        <div id="osd-main">
-            <div id="osd-meta"></div>
-            <div id="osd-name"></div>
-            <div id="osd-title"></div>
+    <div id="osd" class="osd skin hidden">
+        <div id="osd-num" class="osd-num"></div>
+        <div id="osd-main" class="osd-main">
+            <div id="osd-meta" class="osd-meta"></div>
+            <div id="osd-name" class="osd-name"></div>
+            <div id="osd-title" class="osd-title"></div>
         </div>
-        <div id="osd-side">
-            <div id="clock"></div>
-            <div id="osd-near"></div>
+        <div id="osd-side" class="osd-side">
+            <div id="clock" class="clock"></div>
+            <div id="osd-near" class="osd-near"></div>
         </div>
     </div>
-    <div id="dial" class="hidden"></div>
+    <div id="dial" class="dial skin hidden"></div>
 
-    <div id="guide" class="hidden">
-        <div id="guide-lists"><div class="scroll"></div></div>
-        <div id="guide-channels">
+    <div id="guide" class="guide skin hidden">
+        <div id="guide-lists" class="guide-lists"><div class="scroll"></div></div>
+        <div id="guide-channels" class="guide-channels">
             <div class="panel-head"></div>
             <div class="viewport"><div class="scroll"></div></div>
             <div class="panel-foot"></div>
         </div>
     </div>
 
-    <div id="search" class="hidden">
+    <!-- Ficha de un canal: en vivo, últimos videos, programas y opciones. Mismas columnas que la guía. -->
+    <div id="channel" class="guide skin hidden">
+        <div id="channel-tabs" class="guide-lists"><div class="scroll"></div></div>
+        <div id="channel-videos" class="guide-channels">
+            <div class="panel-head"></div>
+            <div class="viewport"><div class="scroll"></div></div>
+            <div class="panel-foot"></div>
+        </div>
+    </div>
+
+    <div id="manager" class="settings sheet skin hidden">
+        <div class="panel-head">Administrar temáticas</div>
+        <div class="viewport"><div class="scroll"></div></div>
+        <div class="panel-foot"></div>
+    </div>
+
+    <div id="proposal" class="settings sheet skin hidden">
+        <div class="panel-head"></div>
+        <div id="proposal-text" class="sheet-text"></div>
+        <div class="viewport"><div class="scroll"></div></div>
+        <div class="panel-foot"></div>
+    </div>
+
+    <div id="search" class="search skin hidden">
         <div class="panel-head"></div>
         <input id="search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Canal, tema o @usuario">
         <div class="viewport"><div class="scroll"></div></div>
         <div class="panel-foot"></div>
     </div>
 
-    <div id="menu" class="hidden">
-        <div id="menu-title"></div>
-        <div id="menu-items"></div>
+    <div id="menu" class="menu skin hidden">
+        <div id="menu-title" class="menu-title"></div>
+        <div id="menu-items" class="menu-items"></div>
     </div>
 
-    <div id="prompt" class="hidden">
-        <label id="prompt-label" for="prompt-input"></label>
-        <input id="prompt-input" type="text" maxlength="28" autocomplete="off" spellcheck="false">
-        <div class="panel-foot">Escribe el nombre y pulsa Listo. Volver cancela.</div>
+    <div id="prompt" class="prompt skin hidden">
+        <label id="prompt-label" class="prompt-label" for="prompt-input"></label>
+        <input id="prompt-input" type="text" maxlength="40" autocomplete="off" spellcheck="false">
+        <div id="prompt-hint" class="panel-foot"></div>
     </div>
 
-    <div id="help" class="hidden"></div>
-    <div id="toast" class="hidden"></div>
+    <div id="settings" class="settings skin hidden">
+        <div class="panel-head">Configuración</div>
+        <h3>Tema</h3>
+        <div id="themes" class="themes"></div>
+        <div class="panel-foot"><b>OK</b> usar este tema &nbsp; <b>Volver</b> dejar el que tenía</div>
+    </div>
+
+    <div id="help" class="help skin hidden"></div>
+    <div id="toast" class="toast skin hidden"></div>
 
     <script src="js/channels.js"></script>
     <script src="js/store.js"></script>
+    <script src="js/themes.js"></script>
     <script src="js/youtube.js"></script>
+    <script src="js/discover.js"></script>
     <script src="js/player.js"></script>
     <script src="js/app.js"></script>
 </body>

@@ -32,6 +32,18 @@ $handler = {
                 $res.StatusCode = [int]$reply.StatusCode
                 $ms = New-Object IO.MemoryStream; $reply.GetResponseStream().CopyTo($ms); $reply.Close()
                 $bytes = $ms.ToArray(); $res.ContentType = 'application/json; charset=utf-8'
+            } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/yt/embed') {
+                $id = ((New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json).videoId
+                if ($id -notmatch '^[\w-]{11}$') { $res.StatusCode = 400 }
+                else {
+                    $w = [Net.HttpWebRequest]::Create("https://www.youtube.com/embed/$id`?enablejsapi=1&origin=http://127.0.0.1:8123")
+                    $w.Referer = 'http://127.0.0.1:8123/'; $w.AutomaticDecompression = 'GZip'; $w.Timeout = 9000
+                    $w.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
+                    $reply = $w.GetResponse()
+                    $page = (New-Object IO.StreamReader($reply.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd().Replace('\"', '"'); $reply.Close()
+                    $found = [regex]::Match($page, '"previewPlayabilityStatus":\{"status":"(\w+)"').Groups[1].Value
+                    $bytes = [Text.Encoding]::UTF8.GetBytes("{""status"":""$found""}"); $res.ContentType = 'application/json; charset=utf-8'
+                }
             } else { $res.StatusCode = 404 }
         } elseif ($path -eq '/') {
             $res.Redirect('/app/index.html')

@@ -9,7 +9,10 @@
     var API = 'http://127.0.0.1:8099';
     var STREAMS_TAB = 'EgdzdHJlYW1z8gYECgJ6AA=='; // pestaña "En directo" de un canal
     var VIDEOS_TAB = 'EgZ2aWRlb3PyBgQKAjoA';      // pestaña "Vídeos" de un canal
-    var ONLY_LIVE = 'EgJAAQ==';                   // filtro "En directo" de la búsqueda
+    var LISTS_TAB = 'EglwbGF5bGlzdHPyBgQKAkIA';   // pestaña "Listas" de un canal
+    var ONLY_LIVE = 'EgJAAQ==';                   // filtros de la búsqueda: en directo,
+    var ONLY_CHANNELS = 'EgIQAg==';               // canales,
+    var ONLY_VIDEOS = 'EgYIBBABGAI=';             // y videos de más de 20 minutos de este mes
 
     // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
     var STARTUP = 10000;
@@ -161,6 +164,61 @@
         });
     }
 
+    // cb(err, [{id, name, count}]) con los programas del canal: sus listas de reproducción.
+    function programs(channelId, cb) {
+        call('browse', { browseId: channelId, params: LISTS_TAB }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, find(data, 'lockupViewModel', []).map(function (v) {
+                var count = 0;
+                find(v.contentImage, 'thumbnailBadgeViewModel', []).forEach(function (b) {
+                    count = count || parseInt(textOf(b.text).replace(/\./g, ''), 10) || 0;
+                });
+                return { id: v.contentId, name: textOf(((v.metadata || {}).lockupMetadataViewModel || {}).title), count: count };
+            }).filter(function (p) {
+                return /^PL/.test(p.id || '') && p.count > 1 && !/\bshorts?\b/i.test(p.name);
+            }));
+        });
+    }
+
+    // cb(err, episodios) de un programa, en el orden que les dio el canal. Llegan hasta 100.
+    function programVideos(programId, cb) {
+        call('browse', { browseId: 'VL' + programId }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, parseEpisodes(data));
+        });
+    }
+
+    // Búsquedas para proponer canales de un tema. Cada una entrega de qué canal salió el resultado.
+    function searchChannels(query, cb) {
+        call('search', { query: query, params: ONLY_CHANNELS }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, find(data, 'channelRenderer', []).map(function (c) {
+                var subs = [textOf(c.videoCountText), textOf(c.subscriberCountText)].filter(function (t) { return /suscriptor/i.test(t); })[0];
+                return { channelId: c.channelId, channel: textOf(c.title), subs: parseViewers(subs), about: textOf(c.descriptionSnippet) };
+            }));
+        });
+    }
+    function searchVideos(query, cb) {
+        call('search', { query: query, params: ONLY_VIDEOS }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, find(data, 'videoRenderer', []).map(function (v) {
+                var owner = ((v.ownerText || v.longBylineText || {}).runs || [])[0] || {};
+                return {
+                    id: v.videoId, title: textOf(v.title), channel: owner.text || '',
+                    channelId: ((owner.navigationEndpoint || {}).browseEndpoint || {}).browseId || ''
+                };
+            }).filter(function (v) { return v.channelId; }));
+        });
+    }
+
+    // cb(true) si el video se puede ver en TubeLive, cb(false) si su dueño lo bloquea fuera de
+    // YouTube y cb(null) si no se pudo averiguar.
+    function embeddable(videoId, cb) {
+        call('embed', { videoId: videoId }, function (err, data) {
+            cb(err || !data.status ? null : data.status === 'OK');
+        });
+    }
+
     // cb(err, { name, avatar, lives: [{id, title, viewers}], past }) con los lives de mayor a menor
     // audiencia. past son las transmisiones terminadas, en el formato de videos().
     function channel(channelId, cb) {
@@ -227,6 +285,16 @@
         return hits / Math.max(wa.length, wb.length);
     }
 
+    // Sin tildes ni mayúsculas, para comparar.
+    function plain(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    // Una entrada con "only" pide solo lo que hable de esas palabras: sirve para poner en
+    // una temática un canal que también trata otras cosas.
+    function about(title, entry) {
+        return !entry.only || new RegExp('\\b(' + entry.only + ')', 'i').test(plain(title));
+    }
+
     /*
      * Elige qué transmisión corresponde a una entrada de la lista:
      *   1. la misma que se guardó (v), si sigue en vivo
@@ -234,7 +302,7 @@
      *   3. la que tiene más espectadores
      */
     function pick(lives, entry, blocked) {
-        var ok = lives.filter(function (l) { return !(blocked && blocked[l.id]); });
+        var ok = lives.filter(function (l) { return !(blocked && blocked[l.id]) && about(l.title, entry); });
         var i, re, best = null, top = 0.5;
         if (entry.v) for (i = 0; i < ok.length; i++) if (ok[i].id === entry.v) return ok[i];
         if (entry.m) {
@@ -254,10 +322,18 @@
     TL.yt = {
         channel: channel,
         videos: videos,
+        programs: programs,
+        programVideos: programVideos,
         search: search,
+        searchChannels: searchChannels,
+        searchVideos: searchVideos,
+        embeddable: embeddable,
         pick: pick,
+        about: about,
+        plain: plain,
         parseViewers: parseViewers,
         thumb: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720_live.jpg'; },
-        still: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720.jpg'; }
+        still: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720.jpg'; },
+        small: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/mqdefault.jpg'; }
     };
 })();

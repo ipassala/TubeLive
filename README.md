@@ -8,7 +8,7 @@ Zapping de canales en vivo de YouTube en una TV Samsung, con el control remoto. 
 | --- | --- |
 | CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Salta los que no están transmitiendo |
 | ◀ ▶ | Cambia de lista |
-| OK | Abre la guía: listas, canales, buscador |
+| OK | Abre la guía: temáticas, canales, buscador, configuración |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
 | Verde | Busca canales en vivo |
@@ -17,7 +17,19 @@ Zapping de canales en vivo de YouTube en una TV Samsung, con el control remoto. 
 | Play/Pausa | Pausa; al reanudar vuelve al vivo, o sigue donde quedó si es un video grabado |
 | Volver | Cierra lo que esté abierto, o pregunta si quieres salir |
 
-En la guía, ▶ sobre un canal abre sus opciones: elegir episodio, favoritos, agregar a otra lista, reordenar o quitar.
+## Videos y programas de un canal
+
+En la guía, ▶ sobre un canal abre su ficha: lo que tiene en vivo, sus últimos videos, cada uno de sus programas (las listas de reproducción del canal) y las opciones de siempre: favoritos, agregar a otra lista, reordenar o quitar. Al terminar un video sigue el próximo del mismo programa, y Volver regresa a la ficha.
+
+Los videos marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea. La app los salta.
+
+## Crear una temática
+
+En la guía, **Crear temática** pide un tema, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
+
+No usa inteligencia artificial ni necesita una cuenta. Cruza varias búsquedas de YouTube, aprende qué palabras comparten los resultados y revisa cada canal: cuánto habla del tema, si sigue activo, si está en vivo y si se deja ver fuera de YouTube. Si un canal también trata otras cosas, la temática muestra solo lo que calza con el tema.
+
+En **Administrar temáticas** se pueden ordenar, ocultar, copiar, renombrar y eliminar, y pedir más canales para una que ya existe. Las que vienen incluidas no se borran, pero se ocultan o se copian para editarlas.
 
 ## Instalar en la TV
 
@@ -56,7 +68,22 @@ Están en [app/js/channels.js](app/js/channels.js). Cada canal es una línea con
 
 Los podcasts y otros canales que transmiten poco llevan `r`: si no están en vivo, se ve su último video de al menos `r` minutos, marcado como **Grabado**, y al terminar sigue el anterior. Los que no llevan `r` se saltan mientras no transmiten.
 
-Las listas propias y los favoritos se crean desde la TV y quedan guardados en ella.
+Las temáticas propias y los favoritos se crean desde la TV y quedan guardados en ella.
+
+## Temas gráficos
+
+En la guía, al final de la columna izquierda está **Configuración**: desde la primera lista basta con subir (▲) para llegar. Las flechas muestran cada tema al instante, OK lo guarda y Volver deja el que había.
+
+| Tema | Cómo es |
+| --- | --- |
+| Original | Petróleo y menta |
+| Cine | Cortina de terciopelo, marquesina con ampolletas y entradas doradas |
+| Neón | Letrero rosado y celeste de noche |
+| Día | Claro y redondeado, para ver con sol |
+| Teletexto | Negro con bloques de colores puros, como en los 80 |
+| Cordillera | Los Andes al atardecer |
+
+Los colores y formas están en [app/css/themes.css](app/css/themes.css) y la lista en [app/js/themes.js](app/js/themes.js).
 
 ## Límites conocidos
 
@@ -82,7 +109,9 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | `app/js/app.js` | Zapping, teclas y pantallas |
 | `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio |
 | `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
-| `app/js/store.js` | Favoritos y listas propias |
+| `app/js/discover.js` | Propone canales para un tema |
+| `app/js/store.js` | Favoritos, temáticas propias, su orden y el tema gráfico elegido |
+| `app/js/themes.js`, `app/css/themes.css` | Temas gráficos |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |
 | `tools/build-wgt.ps1` | Genera `dist/TubeLive.wgt` |
