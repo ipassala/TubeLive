@@ -1,0 +1,218 @@
+/*
+ * Consultas a YouTube a través del servicio local: qué está transmitiendo un canal
+ * y búsqueda de transmisiones en vivo.
+ */
+(function () {
+    'use strict';
+    window.TL = window.TL || {};
+
+    var API = 'http://127.0.0.1:8099';
+    var STREAMS_TAB = 'EgdzdHJlYW1z8gYECgJ6AA=='; // pestaña "En directo" de un canal
+    var ONLY_LIVE = 'EgJAAQ==';                   // filtro "En directo" de la búsqueda
+
+    // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
+    var STARTUP = 10000;
+    var opened = Date.now();
+    var serviceUp = false;
+
+    function call(endpoint, payload, cb) {
+        send(endpoint, payload, function (err, data) {
+            if (err === 'red' && !serviceUp && Date.now() - opened < STARTUP) {
+                return setTimeout(function () { call(endpoint, payload, cb); }, 400);
+            }
+            cb(err, data);
+        });
+    }
+
+    function send(endpoint, payload, cb) {
+        var xhr = new XMLHttpRequest();
+        var done = false;
+        function finish(err, data) {
+            if (done) return;
+            done = true;
+            cb(err, data);
+        }
+        xhr.open('POST', API + '/yt/' + endpoint, true);
+        // text/plain evita la consulta previa (preflight) de CORS.
+        xhr.setRequestHeader('Content-Type', 'text/plain');
+        xhr.timeout = 10000;
+        xhr.onload = function () {
+            serviceUp = true;
+            if (xhr.status !== 200) return finish('http ' + xhr.status);
+            var data;
+            try { data = JSON.parse(xhr.responseText); } catch (e) { return finish('json'); }
+            finish(null, data);
+        };
+        xhr.onerror = function () { finish('red'); };
+        xhr.ontimeout = function () { finish('timeout'); };
+        xhr.send(JSON.stringify(payload));
+    }
+
+    function find(node, name, out) {
+        if (!node || typeof node !== 'object') return out;
+        if (Array.isArray(node)) {
+            for (var i = 0; i < node.length; i++) find(node[i], name, out);
+            return out;
+        }
+        for (var key in node) {
+            if (key === name) out.push(node[key]);
+            else find(node[key], name, out);
+        }
+        return out;
+    }
+
+    function textOf(t) {
+        if (!t) return '';
+        if (typeof t === 'string') return t;
+        if (t.simpleText) return t.simpleText;
+        if (t.content) return t.content;
+        return (t.runs || []).map(function (r) { return r.text; }).join('');
+    }
+
+    // "13.605 usuarios" -> 13605, "2,8 K usuarios" -> 2800, "1,2 M" -> 1200000
+    function parseViewers(text) {
+        var m = /(\d[\d.,]*)\s*(mil(?:lones)?|k|m)?(?![a-z])/i.exec(text || '');
+        if (!m) return 0;
+        if (!m[2]) return parseInt(m[1].replace(/[.,]/g, ''), 10) || 0;
+        var unit = m[2].toLowerCase();
+        var n = parseFloat(m[1].replace(',', '.')) || 0;
+        return Math.round(n * (unit === 'k' || unit === 'mil' ? 1e3 : 1e6));
+    }
+
+    function fromLockup(v) {
+        if (!v.contentId || JSON.stringify(v.contentImage || '').indexOf('BADGE_STYLE_LIVE') < 0) return null;
+        var meta = (v.metadata || {}).lockupMetadataViewModel || {};
+        var parts = find(meta.metadata, 'metadataParts', []);
+        var viewers = 0;
+        parts.forEach(function (row) {
+            row.forEach(function (p) {
+                var t = textOf(p.text);
+                if (!viewers && /^\d/.test(t)) viewers = parseViewers(t);
+            });
+        });
+        return { id: v.contentId, title: textOf(meta.title), viewers: viewers };
+    }
+
+    function fromVideoRenderer(v) {
+        if (!v.videoId) return null;
+        var live = JSON.stringify([v.thumbnailOverlays, v.badges]);
+        if (live.indexOf('"LIVE"') < 0 && live.indexOf('LIVE_NOW') < 0) return null;
+        var owner = ((v.ownerText || v.longBylineText || {}).runs || [])[0] || {};
+        var browse = (owner.navigationEndpoint || {}).browseEndpoint || {};
+        return {
+            id: v.videoId,
+            title: textOf(v.title),
+            viewers: parseViewers(textOf(v.viewCountText)),
+            channel: owner.text || '',
+            channelId: browse.browseId || ''
+        };
+    }
+
+    function parseLives(data) {
+        var seen = {};
+        return find(data, 'lockupViewModel', []).map(fromLockup)
+            .concat(find(data, 'videoRenderer', []).map(fromVideoRenderer))
+            .filter(function (l) {
+                if (!l || seen[l.id]) return false;
+                seen[l.id] = true;
+                return true;
+            })
+            .sort(function (a, b) { return b.viewers - a.viewers; });
+    }
+
+    // cb(err, { name, avatar, lives: [{id, title, viewers}] }) con los lives de mayor a menor audiencia.
+    function channel(channelId, cb) {
+        call('browse', { browseId: channelId, params: STREAMS_TAB }, function (err, data) {
+            if (err) return cb(err);
+            var meta = (data.metadata || {}).channelMetadataRenderer || {};
+            var thumbs = (meta.avatar || {}).thumbnails || [];
+            cb(null, {
+                name: meta.title || '',
+                avatar: thumbs.length ? thumbs[0].url.replace(/=s\d+/, '=s176') : '',
+                lives: parseLives(data)
+            });
+        });
+    }
+
+    // Acepta texto libre, un @handle, un enlace de canal o un ID de canal.
+    function search(query, cb) {
+        var q = query.trim();
+        var id = /(UC[\w-]{22})/.exec(q);
+        var handle = /(?:^|youtube\.com\/)(@[\w.\-]+)/i.exec(q);
+        if (id) return searchChannel(id[1], cb);
+        if (handle) {
+            return call('navigation/resolve_url', { url: 'https://www.youtube.com/' + handle[1] }, function (err, data) {
+                if (err === 'http 404') return cb(null, []);
+                if (err) return cb(err);
+                var ep = find(data, 'browseEndpoint', [])[0];
+                if (!ep || !ep.browseId) return cb(null, []);
+                searchChannel(ep.browseId, cb);
+            });
+        }
+        call('search', { query: q, params: ONLY_LIVE }, function (err, data) {
+            if (err) return cb(err);
+            cb(null, find(data, 'videoRenderer', []).map(fromVideoRenderer).filter(function (l) {
+                return l && l.channelId;
+            }));
+        });
+    }
+
+    function searchChannel(channelId, cb) {
+        channel(channelId, function (err, info) {
+            if (err === 'http 404' || err === 'http 400') return cb(null, []);
+            if (err) return cb(err);
+            if (!info.name) return cb(null, []);
+            var rows = info.lives.map(function (l) {
+                return { id: l.id, title: l.title, viewers: l.viewers, channel: info.name, channelId: channelId };
+            });
+            // Un canal que hoy no transmite también se puede guardar.
+            if (!rows.length) rows.push({ id: '', title: 'Sin transmisión en este momento', viewers: 0, channel: info.name, channelId: channelId });
+            cb(null, rows);
+        });
+    }
+
+    function words(s) {
+        return (s || '').toLowerCase().replace(/[^\wáéíóúüñ]+/g, ' ').split(' ').filter(function (w) {
+            return w.length > 2 && !/^\d+$/.test(w);
+        });
+    }
+
+    function similarity(a, b) {
+        var wa = words(a), wb = words(b), hits = 0;
+        if (!wa.length || !wb.length) return 0;
+        wa.forEach(function (w) { if (wb.indexOf(w) >= 0) hits++; });
+        return hits / Math.max(wa.length, wb.length);
+    }
+
+    /*
+     * Elige qué transmisión corresponde a una entrada de la lista:
+     *   1. la misma que se guardó (v), si sigue en vivo
+     *   2. la que calza con el patrón (m), o la de título más parecido al guardado (t)
+     *   3. la que tiene más espectadores
+     */
+    function pick(lives, entry, blocked) {
+        var ok = lives.filter(function (l) { return !(blocked && blocked[l.id]); });
+        var i, re, best = null, top = 0.5;
+        if (entry.v) for (i = 0; i < ok.length; i++) if (ok[i].id === entry.v) return ok[i];
+        if (entry.m) {
+            re = new RegExp(entry.m, 'i');
+            for (i = 0; i < ok.length; i++) if (re.test(ok[i].title)) return ok[i];
+        }
+        if (entry.t) {
+            ok.forEach(function (l) {
+                var s = similarity(entry.t, l.title);
+                if (s >= top) { top = s + 0.001; best = l; }
+            });
+            if (best) return best;
+        }
+        return ok[0] || null;
+    }
+
+    TL.yt = {
+        channel: channel,
+        search: search,
+        pick: pick,
+        parseViewers: parseViewers,
+        thumb: function (videoId) { return 'https://i.ytimg.com/vi/' + videoId + '/hq720_live.jpg'; }
+    };
+})();

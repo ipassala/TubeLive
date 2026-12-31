@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>TubeLive</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- YouTube exige saber desde qué origen se reproduce (error 153 si falta). -->
+    <meta name="referrer" content="origin">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body tabindex="-1">
+    <div id="stage"></div>
+    <div id="poster"></div>
+
+    <div id="notice" class="hidden">
+        <div id="notice-title"></div>
+        <div id="notice-text"></div>
+    </div>
+
+    <div id="osd" class="hidden">
+        <div id="osd-num"></div>
+        <div id="osd-main">
+            <div id="osd-meta"></div>
+            <div id="osd-name"></div>
+            <div id="osd-title"></div>
+        </div>
+        <div id="osd-side">
+            <div id="clock"></div>
+            <div id="osd-near"></div>
+        </div>
+    </div>
+    <div id="dial" class="hidden"></div>
+
+    <div id="guide" class="hidden">
+        <div id="guide-lists"><div class="scroll"></div></div>
+        <div id="guide-channels">
+            <div class="panel-head"></div>
+            <div class="viewport"><div class="scroll"></div></div>
+            <div class="panel-foot"></div>
+        </div>
+    </div>
+
+    <div id="search" class="hidden">
+        <div class="panel-head"></div>
+        <input id="search-input" type="text" autocomplete="off" spellcheck="false" placeholder="Canal, tema o @usuario">
+        <div class="viewport"><div class="scroll"></div></div>
+        <div class="panel-foot"></div>
+    </div>
+
+    <div id="menu" class="hidden">
+        <div id="menu-title"></div>
+        <div id="menu-items"></div>
+    </div>
+
+    <div id="prompt" class="hidden">
+        <label id="prompt-label" for="prompt-input"></label>
+        <input id="prompt-input" type="text" maxlength="28" autocomplete="off" spellcheck="false">
+        <div class="panel-foot">Escribe el nombre y pulsa Listo. Volver cancela.</div>
+    </div>
+
+    <div id="help" class="hidden"></div>
+    <div id="toast" class="hidden"></div>
+
+    <script src="js/channels.js"></script>
+    <script src="js/store.js"></script>
+    <script src="js/youtube.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

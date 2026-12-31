@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!--
+  Arranque de TubeLive como app independiente (.wgt). Hace lo que haría TizenBrew:
+  registra las teclas, inicia el servicio y abre la app en http://127.0.0.1.
+  La app no puede abrirse directo desde el paquete: YouTube rechaza páginas file:// (error 153).
+-->
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>TubeLive</title>
+    <style>
+        html, body { margin: 0; height: 100%; background: #07181b; color: #f3ecdc; font-family: sans-serif; }
+        #box { position: absolute; top: 40%; left: 0; right: 0; text-align: center; }
+        h1 { margin: 0; font-size: 72px; }
+        p { margin: 24px 0 0; font-size: 30px; color: #9fb3b3; }
+    </style>
+</head>
+<body>
+    <div id="box"><h1>TubeLive</h1><p id="msg">Abriendo…</p></div>
+    <script>
+        (function () {
+            'use strict';
+            var BASE = 'http://127.0.0.1:8098';
+            var SERVICE = 'TubeLiveCL.Servicio';
+            var KEYS = [/*KEYS*/]; // las completa tools/build-wgt.ps1 desde package.json
+            var LIMIT = 20000, RELAUNCH = 6000;
+            var started, launched, failed;
+
+            function say(text) { document.getElementById('msg').textContent = text; }
+            function exit() { try { window.tizen.application.getCurrentApplication().exit(); } catch (e) { } }
+
+            // Al salir, la app vuelve atrás en el historial hasta esta página.
+            window.addEventListener('pageshow', function (ev) { if (ev.persisted) exit(); });
+            try { if (sessionStorage.getItem('opened')) return exit(); } catch (e) { }
+
+            KEYS.forEach(function (key) {
+                try { window.tizen.tvinputdevice.registerKey(key); } catch (e) { }
+            });
+
+            function launch() {
+                launched = Date.now();
+                try {
+                    window.tizen.application.launchAppControl(
+                        new window.tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
+                        SERVICE, function () { }, function (e) { fail(e.message); });
+                } catch (e) { fail(e.message); }
+            }
+
+            function fail(reason) {
+                failed = true;
+                say('No pude iniciar TubeLive (' + reason + '). Pulsa OK para reintentar.');
+            }
+
+            function ping(cb) {
+                var xhr = new XMLHttpRequest(), done = false;
+                function finish(ok) { if (!done) { done = true; cb(ok); } }
+                xhr.open('GET', BASE + '/ping?' + Date.now());
+                xhr.timeout = 2000;
+                xhr.onload = function () { finish(xhr.responseText === 'tubelive'); };
+                xhr.onerror = xhr.ontimeout = function () { finish(false); };
+                xhr.send();
+            }
+
+            function wait() {
+                ping(function (ok) {
+                    if (ok) {
+                        try { sessionStorage.setItem('opened', '1'); } catch (e) { }
+                        location.href = BASE + '/app/index.html';
+                        return;
+                    }
+                    if (failed) return;
+                    if (Date.now() - started > LIMIT) return fail('el servicio no responde');
+                    if (!launched || Date.now() - launched > RELAUNCH) launch();
+                    setTimeout(wait, 250);
+                });
+            }
+
+            function start() {
+                started = Date.now();
+                launched = 0;
+                failed = false;
+                say('Abriendo…');
+                wait();
+            }
+
+            document.addEventListener('keydown', function (ev) {
+                if (ev.keyCode === 10009) exit();
+                else if (ev.keyCode === 13 && failed) start();
+            });
+            start();
+        })();
+    </script>
+</body>
+</html>

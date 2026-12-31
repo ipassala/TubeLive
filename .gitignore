@@ -1,0 +1,5 @@
+# Paquete generado por tools/build-wgt.ps1
+dist/
+
+# Configuración local del editor
+.claude/
