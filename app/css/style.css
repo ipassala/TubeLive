@@ -33,13 +33,15 @@ body {
 }
 .notice-title { font-size: 5.6rem; font-weight: 600; line-height: 1.1; }
 .notice-text { margin-top: 2rem; font-size: 3rem; color: #8fa6a6; }
+.notice.behind div { visibility: hidden; }
 
 /* ------------------------------------------- información del canal */
 .osd {
     position: absolute; left: 0; right: 0; bottom: 0; color: #f3eee0; padding: 16rem 9.6rem 3.4rem;
     background: linear-gradient(rgba(6, 24, 28, 0), rgba(6, 24, 28, .8) 34%, rgba(6, 24, 28, .97));
 }
-.osd-row { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }.osd-num {
+.osd-row { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }
+.osd-num {
     min-width: 17rem; padding-right: 4rem;
     font-family: "SamsungOne", "Arial Narrow", Arial, sans-serif;
     font-size: 19rem; line-height: 14.4rem; font-weight: 500; color: #7ff0d2;
@@ -54,15 +56,9 @@ body {
 }
 .osd-name span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .osd-title { font-size: 2.8rem; color: #dcdccf; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-height: 3.5rem; }
-.osd-side { width: 40rem; margin-left: 5rem; padding-left: 3rem; border-left: .2rem solid rgba(243, 238, 224, .22); font-size: 2.6rem; }
-.osd-near div { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 5.2rem; }
-.osd-near em { width: 4rem; font-style: normal; font-size: 1.8rem; color: #8fa6a6; }
-.osd-near b { width: 5rem; color: #7ff0d2; font-weight: 500; }
-.osd-near span { -webkit-flex: 1; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-
-/* El punto rojo junto a un canal vecino dice que está en vivo. */
-.osd-near .live:after { content: ""; width: 1.2rem; height: 1.2rem; margin-left: 1.4rem; border-radius: 50%; background: #ff5140; }
-
+/* Qué hacen OK y Volver en este momento. */
+.osd-keys { margin-left: 5rem; font-size: 2.4rem; line-height: 5rem; color: #b9c8c5; white-space: nowrap; }
+.osd-keys b { display: inline-block; width: 12rem; margin-right: 1.6rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); color: #f3eee0; font-weight: 600; line-height: 4rem; text-align: center; }
 /* Línea de tiempo: recorrida hasta la perilla. En vivo, el extremo derecho es el presente. */
 .osd-line { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 4rem; margin-top: 2.4rem; font-size: 2.4rem; }
 .osd-line.off { visibility: hidden; }
@@ -78,28 +74,9 @@ body {
 .osd-line.sel .line { height: 1.4rem; }
 .osd-line.sel .line b { width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem; background: #f3eee0; }
 .osd-buttons { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 6rem; margin-top: 1.4rem; }
-.osd-buttons p { font-size: 2.2rem; color: #b9c8c5; }
-.osd-buttons p b { margin-right: .6rem; color: #f3eee0; font-weight: 600; }
+.osd-buttons:empty { display: none; }
 .btn { height: 6rem; margin-right: 1.4rem; padding: 0 2.4rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); line-height: 6rem; white-space: nowrap; cursor: pointer; }
 .btn.sel { background: #f3eee0; color: #06181c; }
-
-/* Fila con los videos del canal sintonizado. .over: encima de lo que se está viendo. */
-.shelf { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding-top: 38rem; background: linear-gradient(rgba(6, 24, 28, .1), rgba(6, 24, 28, .5) 30%, rgba(6, 24, 28, .94) 56%, #06181c); }
-.shelf.over { background: linear-gradient(rgba(6, 24, 28, 0) 22%, rgba(6, 24, 28, .9) 50%, #06181c); }
-.shelf .osd-row { height: 20rem; padding: 0 9.6rem; }
-.shelf .osd-name { margin-bottom: 1rem; }
-.shelf-cards { position: absolute; top: 61rem; left: 9.6rem; right: 0; height: 37rem; }
-.shelf-cards .scroll { transition: -webkit-transform .18s; transition: transform .18s; }
-.shelf > .panel-foot { position: absolute; left: 9.6rem; bottom: 3.4rem; padding: 0; }
-.shelf .empty { padding: 0; }
-.card-video { position: absolute; top: 0; width: 40rem; cursor: pointer; }
-.card-shot { position: relative; height: 22.5rem; border-radius: 1rem; background: #1c434a center / cover no-repeat; overflow: hidden; }
-.card-shot .tag { position: absolute; right: 1rem; bottom: 1rem; font-size: 2rem; }
-.card-shot i { position: absolute; left: 0; bottom: 0; height: .6rem; background: #7ff0d2; }
-.card-video.sel .card-shot { box-shadow: 0 0 0 .7rem #f3eee0; }
-.card-video strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: 6.4rem; margin-top: 1.8rem; overflow: hidden; font-size: 2.6rem; line-height: 3.2rem; font-weight: 600; }
-.card-video span { display: block; margin-top: .6rem; font-size: 2.2rem; color: #b9c8c5; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.card-video.blocked .card-shot, .card-video.blocked strong { opacity: .45; }
 
 .tag { display: inline-block; padding: .2rem 1.2rem; border-radius: .4rem; background: #f3eee0; color: #06181c; font-weight: 600; }
 .tag.on-air { background: #ff5140; color: #fff; }
@@ -111,7 +88,6 @@ body {
     font-size: 3.2rem; line-height: 6.4rem; text-align: center; font-weight: 600;
 }
 
-.clock { margin-bottom: 1rem; font-size: 4.4rem; font-weight: 500; line-height: 1.1; }
 .dial {
     position: absolute; top: 5.4rem; left: 9.6rem; min-width: 17rem; padding: 2.4rem 3rem; border-radius: 1rem;
     background: #06181c; color: #7ff0d2; text-align: center;
@@ -142,9 +118,11 @@ body {
 .panel-foot b { color: #f3eee0; font-weight: 600; margin-right: .6rem; }
 .empty { padding: 1rem 2.4rem 3rem; font-size: 2.8rem; line-height: 1.4; color: #b9c8c5; }
 
-/* ------------------------------------------------------------- guía */
-/* Tres columnas: temas, canales y el canal señalado. El fondo es opaco: el video va en la tercera. */
-.guide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(90deg, #06181c 39.4rem, #0b2429 39.4rem, #0b2429 105.4rem, #06181c 105.4rem); }
+/* ------------------------------------------------------------- menú general */
+/* Tres columnas translúcidas sobre el video: temas, canales y el canal señalado. */
+.guide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(90deg, rgba(6, 24, 28, .88) 39.4rem, rgba(11, 36, 41, .8) 39.4rem, rgba(11, 36, 41, .8) 105.4rem, rgba(6, 24, 28, .7) 105.4rem); }
+.guide h3, .guide .panel-foot, .guide .row small, .guide .ch div span { color: #b9c8c5; }
+.guide .row.sel small, .guide .ch.sel div span { color: #3f5658; }
 .guide-lists { position: absolute; top: 5rem; bottom: 4rem; left: 3rem; width: 34.4rem; overflow: hidden; }
 .guide-lists .row, .page-tabs .row { min-height: 6rem; }
 .guide-lists .scroll h3, .page-tabs .scroll h3 { padding: 2rem 2.4rem .8rem; }
@@ -153,18 +131,12 @@ body {
 .guide-channels .ch > b { width: 6rem; font-size: 4.2rem; }
 .guide-side { position: absolute; top: 5rem; bottom: 4rem; left: 108rem; width: 80rem; }
 .guide-side .viewport { position: absolute; top: 8.4rem; bottom: 4.4rem; left: 0; right: 0; }
-.guide-side.windowed .viewport { top: 58rem; }
 .guide-side > .panel-foot { position: absolute; left: 0; bottom: 0; }
-.guide-now { position: absolute; top: 46.8rem; left: 0; right: 0; padding: 0 1rem; }
-.guide-now strong { display: block; margin-top: .8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 3rem; font-weight: 600; }
-.guide-frame { display: none; position: absolute; top: -.8rem; left: -.8rem; width: 81.6rem; height: 46.6rem; border-radius: 1rem; }
-.windowed .guide-frame { display: block; }
-.guide-frame.sel { background: #f3eee0; }
-/* Con la guía abierta el video se achica a la ventana; .lifted lo trae sobre la guía. */
-.framed #stage, .framed .poster { top: 5rem; left: 108rem; width: 80rem; height: 45rem; }
-.lifted #stage, .lifted .poster { z-index: 1; }
+.guide-now h3 { padding: 0 2.4rem 1rem; font-size: 2.2rem; font-weight: 500; }
+.guide-now .osd-name, .guide-now p { padding: 0 2.4rem; }
+.guide-now .osd-name { font-size: 5.2rem; }
+.guide-now p { margin-top: 1.4rem; font-size: 2.8rem; line-height: 1.35; }
 .toast, .dial { z-index: 2; }
-
 /* Ficha de un canal, a la izquierda y con el video a la vista. */
 .page { position: absolute; top: 0; left: 0; bottom: 0; width: 146rem; background: rgba(6, 24, 28, .96); }
 .page-tabs { position: absolute; top: 6rem; bottom: 6rem; left: 5.4rem; width: 40rem; overflow: hidden; }
@@ -224,7 +196,8 @@ input::-webkit-input-placeholder { color: #8fa6a6; }
     position: absolute; left: 0; bottom: 0; width: 192rem; height: 108rem; text-align: left;
     font-family: "SamsungOne", "Segoe UI", Roboto, Arial, sans-serif; font-size: 2.6rem; font-weight: 400; line-height: 1.25;
     -webkit-transform: scale(.425); transform: scale(.425); -webkit-transform-origin: 0 100%; transform-origin: 0 100%;
-}.theme-text { height: 6.8rem; padding: 0 1.2rem; line-height: 6.8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+.theme-text { height: 6.8rem; padding: 0 1.2rem; line-height: 6.8rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .theme-text strong { margin-right: 1.4rem; font-size: 3rem; font-weight: 600; }
 .theme-text em { font-style: normal; font-size: 2.3rem; opacity: .75; }
 .theme-text i { float: right; font-style: normal; font-size: 2.2rem; font-weight: 600; }

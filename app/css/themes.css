@@ -9,9 +9,10 @@
 /* =================================================== Día: claro y redondeado, para ver con sol */
 .t-dia { color: #10203f; }
 .t-dia.search, .t-dia.settings, .t-dia.notice { background: #eaf0fb; }
-.t-dia.guide { background: linear-gradient(90deg, #d8e3f8 39.4rem, #f7f9fe 39.4rem, #f7f9fe 105.4rem, #eaf0fb 105.4rem); }
+.t-dia.guide { background: linear-gradient(90deg, rgba(216, 227, 248, .92) 39.4rem, rgba(247, 249, 254, .86) 39.4rem, rgba(247, 249, 254, .86) 105.4rem, rgba(234, 240, 251, .8) 105.4rem); }
+.t-dia.guide h3, .t-dia.guide .row small, .t-dia.guide .ch div span, .t-dia.guide .panel-foot { color: #3d4d6e; }
+.t-dia.guide .row.sel small, .t-dia.guide .ch.sel div span { color: #d5e0ff; }
 .t-dia.page { background: linear-gradient(90deg, #d8e3f8 47.2rem, #f7f9fe 47.2rem); }
-.t-dia .guide-frame.sel { background: #1f4fe0; }
 .t-dia.poster { background-color: #d8e3f8; }
 .t-dia.menu { background: #fff; box-shadow: 0 0 6rem rgba(16, 32, 63, .5); }
 .t-dia.prompt, .t-dia .card { background: #fff; border-radius: 4rem; box-shadow: 0 2rem 8rem rgba(16, 32, 63, .5); }
@@ -31,21 +32,9 @@
 .t-dia .ch.tuned:before { left: 1rem; background: #e02d3c; }
 .t-dia .ch.tuned.sel:before { background: #ffd84d; }
 .t-dia .ch.blocked strong { opacity: .6; }
-.t-dia .logo, .t-dia .shot, .t-dia .card-shot { background-color: #b9cbf2; color: #10203f; }
+.t-dia .logo, .t-dia .shot { background-color: #b9cbf2; color: #10203f; }
 .t-dia .tag { background: #10203f; color: #fff; border-radius: 2rem; }
 .t-dia .tag.on-air { background: #d81f30; }
-.t-dia .osd-num, .t-dia .osd-near b { color: #1f4fe0; }
-.t-dia .osd-meta, .t-dia .osd-near em { color: #4d5e80; }
-.t-dia .osd-meta i { background: #9fb0d3; }
-.t-dia .osd-side { border-left-color: #cfdaf0; }
-
-.t-dia.shelf { background: linear-gradient(rgba(234, 240, 251, 0) 14%, rgba(234, 240, 251, .9) 38%, #eaf0fb 56%); }
-.t-dia.shelf.over { background: linear-gradient(rgba(234, 240, 251, 0) 22%, rgba(234, 240, 251, .92) 42%, #eaf0fb 56%); }
-.t-dia .card-shot { border-radius: 2.4rem; }
-.t-dia .card-shot .tag { right: 1.4rem; bottom: 1.4rem; }
-.t-dia .card-shot i { background: #1f4fe0; }
-.t-dia .card-video.sel .card-shot { box-shadow: 0 0 0 .8rem #1f4fe0; }
-.t-dia .card-video span { color: #4d5e80; }
 .t-dia input { background: #fff; border-color: #a9bbe0; border-radius: 4.2rem; padding: 0 3.6rem; color: #10203f; }
 .t-dia input:focus { border-color: #1f4fe0; }
 .t-dia input::-webkit-input-placeholder { color: #4d5e80; }
@@ -58,15 +47,14 @@
 .osd.t-dia .line i, .osd.t-dia .line b, .osd.t-dia .osd-line.sel .line b { background: #1f4fe0; }
 .osd.t-dia .osd-line.live .line i, .osd.t-dia .osd-line.live .line b { background: #d81f30; }
 .osd.t-dia .line em { background: #10203f; color: #fff; border-radius: 2rem; }
-.osd.t-dia .osd-buttons p { color: #4d5e80; }
-.osd.t-dia .osd-buttons p b { color: #10203f; }
+.osd.t-dia .osd-keys { color: #4d5e80; }
+.osd.t-dia .osd-keys b { background: #e3ebfa; color: #10203f; border-radius: 2rem; }
 .osd.t-dia .btn { background: #e3ebfa; border-radius: 3rem; }
 .osd.t-dia .btn.sel { background: #1f4fe0; color: #fff; }
-.osd.t-dia .osd-num, .osd.t-dia .osd-near b { color: #1f4fe0; }
-.osd.t-dia .osd-meta, .osd.t-dia .osd-near em { color: #4d5e80; }
+.osd.t-dia .osd-num { color: #1f4fe0; }
+.osd.t-dia .osd-meta { color: #4d5e80; }
 .osd.t-dia .osd-meta i { background: #9fb0d3; }
 .osd.t-dia .osd-title { color: #2b3d62; }
-.osd.t-dia .osd-side { border-left-color: #cfdaf0; }
 .osd.t-dia .tag { background: #10203f; color: #fff; border-radius: 2rem; }
 .osd.t-dia .tag.on-air { background: #d81f30; }
 .osd.t-dia .logo { background-color: #b9cbf2; color: #10203f; }

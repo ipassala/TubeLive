@@ -133,8 +133,8 @@
         setLast: function (listId, index) { data.last = { list: listId, i: index }; save(); },
 
         // El número sube cuando cambian las teclas, para mostrar la ayuda una vez más.
-        helpSeen: function () { return data.help >= 2; },
-        setHelpSeen: function () { data.help = 2; save(); },
+        helpSeen: function () { return data.help >= 3; },
+        setHelpSeen: function () { data.help = 3; save(); },
 
         captions: function () { return !!data.captions; },
         setCaptions: function (yes) { data.captions = yes ? 1 : 0; save(); },

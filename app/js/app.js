@@ -19,22 +19,22 @@
     var FRESH = 10 * MINUTE;        // hasta aquí se confía en el video guardado sin volver a preguntar
     var BURST = 260;                // ms de espera cuando se pulsan varios cambios seguidos
     var OSD_TIME = 4500;
-    var CONTROLS_TIME = 6000;
-    var PEEK = 700;                 // ms detenido en un canal de la guía antes de mostrarlo en vivo
+    var CONTROLS_TIME = 8000;
     var RETRY_OFFLINE = 45 * 1000;
 
     var S = {
-        mode: 'watch',              // watch | controls | shelf | guide | channel | search | proposal | manager | menu | prompt | settings | help
+        mode: 'watch',              // watch | controls | guide | channel | search | proposal | manager | menu | prompt | settings | help
         listId: 'chile', i: 0,      // posición en la lista
         cur: null,                  // canal sintonizado
         prev: null,                 // canal anterior {listId, i, entry}
         token: 0,                   // identifica el último cambio de canal
         videoId: '',                // video pedido al reproductor; vacío mientras se cambia de canal
-        rec: null,                  // episodio grabado que se está viendo, si no es una transmisión
+        rec: null,                  // video grabado que se está viendo, si no es una transmisión
+        auto: false,                // ese video lo puso el zapping, porque el canal no transmite
+        known: false,               // al ponerlo ya se sabía que el canal estaba en vivo
         want: null,                 // video que el usuario eligió a mano
         queue: [],                  // los que siguen a ese en la lista de donde salió
         started: '',                // último video que efectivamente empezó a verse
-        idle: false,                // el canal no transmite: se ofrecen sus videos y no hay nada puesto
         byChannel: false,           // la señal la eligió YouTube, sin pasar por el servicio local
         rate: 1,
         tries: 0,
@@ -77,7 +77,7 @@
     function livesOf(entry) {
         return ((cache[entry.c] || {}).lives || []).filter(function (l) { return !blocked[l.id]; });
     }
-    // unknown | live | videos: si no está transmitiendo, se ofrecen sus últimos videos.
+    // unknown | live | videos: si no está transmitiendo, se ve su último video.
     function status(entry) {
         if (!cache[entry.c] || age(entry.c) > 3 * FRESH) return 'unknown';
         return liveOf(entry) ? 'live' : 'videos';
@@ -87,6 +87,7 @@
     var asking = {};                // channelId -> callbacks de la consulta en curso
     var done = {};                  // videos vistos hasta el final
     var resume = {};                // videoId -> segundo donde quedó
+    var drift = {};                 // lo mismo, para los que puso el zapping sin que nadie los eligiera
 
     // Videos y transmisiones pasadas, del más nuevo al más antiguo. null si todavía se consultan.
     function allVideos(channelId) {
@@ -200,10 +201,10 @@
         }
         if (status(entry) !== 'videos') return image();
         loadVideos(entry, function () {
-            // Los primeros se comprueban ahora, para no ofrecer videos que después no se puedan ver.
+            // Se busca ahora el primero que se deje ver, para que el cambio de canal sea inmediato.
             (function next(left) {
-                var v = (offerOf(entry) || []).slice(0, 4).filter(function (x) { return !x.live && !allowed[x.id]; })[0];
-                if (!v || !left) return image();
+                var v = (offerOf(entry) || []).filter(function (x) { return !x.live; })[0];
+                if (!v || allowed[v.id] || !left) return image();
                 yt.embeddable(v.id, function (ok) { mark(v.id, ok); next(left - 1); });
             })(8);
         });
@@ -219,27 +220,26 @@
     var comeBack = null;            // pantalla a la que vuelve "Volver" si el video se eligió desde ella
 
     // chosen: video elegido a mano, en vivo o grabado. queue: los que siguen después.
-    // peek: se está mirando desde la guía; todavía no cuenta como cambio de canal.
-    function tune(entry, listId, i, chosen, queue, peek) {
+    function tune(entry, listId, i, chosen, queue) {
         comeBack = null;
         // Solo si alcanzó a partir: antes, la posición sigue siendo la del canal anterior.
-        if (S.rec && S.started === S.rec.id && !done[S.rec.id]) resume[S.rec.id] = player.position();
-        if (!peek) {
-            if (S.mode === 'shelf' || S.mode === 'controls') setMode('watch');
-            leaving(entry, listId);
+        if (S.rec && S.started === S.rec.id && !done[S.rec.id]) {
+            (S.auto && !resume[S.rec.id] ? drift : resume)[S.rec.id] = player.position();
         }
+        if (S.mode === 'controls') setMode('watch');
+        if (S.cur && !store.same(S.cur, entry)) S.prev = { entry: S.cur, listId: S.listId, i: S.i };
         S.cur = entry;
         if (listId) {
             S.listId = listId;
             S.i = i;
-            if (!peek) store.setLast(listId, i);
+            store.setLast(listId, i);
         }
         S.token++;
         S.tries = 0;
         S.paused = false;
-        S.idle = false;
         S.videoId = '';
         S.rec = null;
+        S.auto = false;
         S.want = chosen || null;
         S.queue = queue || [];
         S.byChannel = false;
@@ -249,11 +249,6 @@
         clearTimeout(retryTimer);
         clearTimeout(loadTimer);
         hideNotice();
-        // Ya se sabe que no transmite: mostrar sus videos de inmediato.
-        if (!chosen && status(entry) === 'videos' && age(entry.c) < FRESH) {
-            showVideos(S.token);
-            return warmList(currentList(), S.i);
-        }
         showPoster(S.want ? yt.still(S.want.id) : preview(entry));
         showOsd(false); // queda visible hasta saber qué transmite el canal
 
@@ -265,73 +260,78 @@
         loadTimer = setTimeout(function () { start(token); }, delay);
     }
 
-    // Anota el canal que se deja, para poder volver a él. Si se venía de la guía, es el que se
-    // veía antes de abrirla y no los que se fueron mirando.
-    function leaving(entry, listId) {
-        var from = G.home ? { entry: G.home.entry, listId: G.home.listId, i: G.home.i }
-            : S.cur && { entry: S.cur, listId: S.listId, i: S.i };
-        G.home = null;
-        if (from && from.entry && !(store.same(from.entry, entry) && from.listId === listId)) S.prev = from;
-    }
-
     function start(token) {
         if (token !== S.token) return;
         var entry = S.cur;
-        var live = liveOf(entry);
         if (S.want) {
             if (S.want.live) playLive(S.want); else playVideo(S.want);
-        } else if (live && age(entry.c) < FRESH) {
-            playLive(live);
+        } else if (age(entry.c) < FRESH) {
+            playCurrent(token);
         } else {
             refresh(entry.c, true, function (err) {
                 if (token !== S.token) return;
-                var found = liveOf(entry);
-                if (found && (!err || age(entry.c) < 3 * FRESH)) return playLive(found);
-                if (err) { // sin servicio local: que elija YouTube
-                    S.byChannel = true;
-                    showOsd(true);
-                    return player.loadChannel(entry.c);
-                }
-                showVideos(token);
+                if (!err || (liveOf(entry) && age(entry.c) < 3 * FRESH)) return playCurrent(token);
+                // Sin servicio local: que elija YouTube.
+                S.byChannel = true;
+                showOsd(true);
+                player.loadChannel(entry.c);
             });
         }
         warmList(currentList(), S.i);
     }
 
+    // Lo que el canal transmite o, si no transmite, su último video.
+    function playCurrent(token) {
+        var live = liveOf(S.cur);
+        if (live) playLive(live); else playLatest(token);
+    }
+
     function playLive(live) {
-        S.idle = false;
         S.rec = null;
+        S.auto = false;
         S.videoId = live.id;
         setRate(1);
         player.load(live.id);
         showOsd(true);
     }
 
-    function playVideo(v) {
-        S.idle = false;
+    // from: segundo desde donde parte, si lo puso el zapping. Uno elegido a mano sigue donde quedó.
+    function playVideo(v, from) {
         S.rec = v;
+        S.auto = from !== undefined;
+        S.known = !!liveOf(S.cur);
         S.videoId = v.id;
         delete done[v.id];
-        player.loadRecorded(v.id, resume[v.id]);
+        player.loadRecorded(v.id, S.auto ? from : resume[v.id]);
         showOsd(true);
     }
 
-    // El canal no está transmitiendo: ofrecer sus últimos videos.
-    function showVideos(token) {
-        S.idle = true;
+    // Como en la televisión, el video ya está empezado: parte en algún punto de su primer tercio.
+    // Al volver al canal sigue desde donde se dejó.
+    function playLatest(token) {
+        var entry = S.cur;
         S.videoId = '';
         S.rec = null;
         S.want = null;
-        player.stop();
-        if (S.mode === 'watch' || S.mode === 'controls') openShelf();
-        else if (S.mode === 'guide') renderGuide();
-        else showPoster(preview(S.cur), true);
-        loadVideos(S.cur, function () {
-            if (token !== S.token || !S.idle) return;
-            if (S.mode === 'shelf') renderShelf();
-            else if (S.mode === 'guide') renderGuide();
-            preloadNear();
+        S.queue = [];
+        loadVideos(entry, function () {
+            if (token !== S.token) return;
+            var videos = (offerOf(entry) || []).filter(function (v) { return !v.live; });
+            firstPlayable(videos, function (v) {
+                if (token !== S.token) return;
+                if (!v) return nothingToSee();
+                S.queue = videos.slice(videos.indexOf(v) + 1);
+                playVideo(v, resume[v.id] || drift[v.id] || Math.floor(Math.random() * v.minutes * 60 / 3));
+            });
         });
+    }
+    function nothingToSee() {
+        player.stop();
+        hidePoster();
+        showNotice(S.cur.n + ' no tiene nada para ver ahora', (uploads[S.cur.c] || {}).failed
+            ? 'YouTube no respondió. Volveré a intentarlo en un momento.'
+            : 'No está transmitiendo y sus videos no se pueden ver fuera de YouTube.');
+        showOsd(false);
         retryLater(RETRY_OFFLINE);
     }
     // cb(video): el primero de la lista que se pueda ver fuera de YouTube, o null.
@@ -366,44 +366,46 @@
         player.stop();
         hidePoster();
         showNotice('No pude encontrar la señal de ' + S.cur.n, 'TubeLive no logró consultar YouTube. Si sigue así, cierra la app por completo y vuelve a abrirla.');
-        showOsd(true);
+        showOsd(false);
         retryLater(RETRY_OFFLINE / 3);
     }
 
-    // Vuelve a preguntar por el canal hasta que transmita. Si ya se están ofreciendo sus videos,
-    // el vivo aparece entre ellos: nada empieza a sonar mientras se elige.
+    // Vuelve a preguntar por el canal hasta que haya algo que ver.
     function retryLater(ms) {
         var token = S.token;
         clearTimeout(retryTimer);
         retryTimer = setTimeout(function () {
-            if (token !== S.token || (!S.idle && S.videoId)) return;
+            if (token !== S.token || S.videoId) return;
             refresh(S.cur.c, true, function (err) {
-                if (token !== S.token || (!S.idle && S.videoId)) return;
-                var live = liveOf(S.cur);
-                if (!live) return S.byChannel && !err ? showVideos(token) : retryLater(ms);
-                if (!S.idle) { S.byChannel = false; hideNotice(); return playLive(live); }
-                toast(S.cur.n + ' empezó a transmitir');
-                if (S.mode === 'shelf') renderShelf();
+                if (token !== S.token || S.videoId) return;
+                if (err) return retryLater(ms);
+                S.byChannel = false;
+                playCurrent(token);
             });
         }, ms);
     }
-    // Los canales chilenos abren una transmisión nueva por programa: si la actual terminó, pasar a la siguiente.
+    // Los canales chilenos abren una transmisión nueva por programa: si la actual terminó, pasar a la
+    // siguiente. Si se está viendo un video y el canal empieza a transmitir, solo avisa.
     function followChannel() {
-        if (!S.cur || !S.videoId || S.paused || S.rec) return;
+        if (!S.cur || !S.videoId || S.paused) return;
         var t = player.times();
-        if (t && !t.head) return; // la está viendo atrasada
+        if (!S.rec && t && !t.head) return; // la está viendo atrasada
         var token = S.token, watching = S.videoId;
         refresh(S.cur.c, false, function (err) {
             if (err || token !== S.token || S.videoId !== watching) return;
+            var live = liveOf(S.cur);
+            if (S.rec) {
+                if (live && !S.known) toast(S.cur.n + ' empezó a transmitir. Pulsa OK y elige Ver en vivo');
+                S.known = !!live;
+                return;
+            }
             var still = cache[S.cur.c].lives.some(function (l) { return l.id === watching; });
-            var next = liveOf(S.cur);
-            if (!still && next) playLive(next);
+            if (!still && live) playLive(live);
         });
     }
-
     function zap(delta) {
         var list = currentList(), n = list.channels.length;
-        if (!n) return toast('Esta lista está vacía. Pulsa OK para agregar canales.');
+        if (!n) return toast('Esta lista está vacía. Abre el menú con Volver para agregar canales.');
         var i = (((S.i + delta) % n) + n) % n;
         tune(list.channels[i], list.id, i);
     }
@@ -459,7 +461,7 @@
         var meta = [];
         if (S.paused) meta.push('<b class="tag">Pausa</b>');
         else if (live) meta.push(S.behind ? '<b class="tag">Diferido</b>' : '<b class="tag on-air">En vivo</b>');
-        else if (S.rec) meta.push('<b class="tag">Video</b>');
+        else if (S.rec) meta.push('<b class="tag">' + (S.auto ? 'Último video' : 'Video') + '</b>');
         meta.push(esc(inList ? list.name : 'Búsqueda'));
         if (live && live.viewers) meta.push(viewers(live.viewers));
         if (S.rec && S.rec.when) meta.push(esc(S.rec.when));
@@ -471,27 +473,18 @@
         $('osd-name').innerHTML = logo(entry) + '<span>' + esc(entry.n) + '</span>';
         var tuning = !S.videoId && !S.byChannel && $('notice').classList.contains('hidden');
         $('osd-title').textContent = live ? live.title : S.rec ? S.rec.title : tuning ? 'Sintonizando…' : '';
-        $('osd-near').innerHTML = nearHtml(list);
+        $('osd-keys').innerHTML = S.mode === 'controls' ? '<div><b>OK</b> elegir</div><div><b>Volver</b> ocultar</div>'
+            : '<div><b>OK</b> controles</div><div><b>Volver</b> menú</div>';
         renderLine();
         renderButtons();
     }
-    // Los canales vecinos en el zapping; el punto rojo dice que están en vivo.
-    function nearHtml(list) {
-        var n = list.channels.length;
-        return (n > 2 ? [1, -1] : n > 1 ? [1] : []).map(function (d) {
-            var k = (((S.i + d) % n) + n) % n;
-            return '<div' + (status(list.channels[k]) === 'live' ? ' class="live"' : '') + '><em>' + (d > 0 ? '&#9650;' : '&#9660;') + '</em><b>' + (k + 1) +
-                '</b><span>' + esc(list.channels[k].n) + '</span></div>';
-        }).join('');
-    }
-
     function showOsd(autoHide) {
         renderOsd();
         if (S.mode !== 'watch' && S.mode !== 'controls') return;
         show('osd', true);
         clearTimeout(osdTimer);
         if (S.mode === 'controls') {
-            if (!S.paused) osdTimer = setTimeout(closeControls, CONTROLS_TIME);
+            if (!S.paused) osdTimer = setTimeout(watch, CONTROLS_TIME);
         } else if (autoHide) osdTimer = setTimeout(hideOsd, OSD_TIME);
     }
     function hideOsd() {
@@ -499,14 +492,13 @@
         show('osd', false);
     }
 
-    // stay: queda hasta que algo la reemplace, porque no hay un video por aparecer.
-    function showPoster(url, stay) {
+    function showPoster(url) {
         var el = $('poster');
         el.style.backgroundImage = url ? 'url(' + url + ')' : 'none';
         el.classList.add('on');
         clearTimeout(posterTimer);
         // Si YouTube muestra otra cosa antes del canal (un aviso, por ejemplo), no hay que taparla.
-        if (!stay) posterTimer = setTimeout(hidePoster, 5000);
+        posterTimer = setTimeout(hidePoster, 5000);
     }
     function hidePoster() {
         clearTimeout(posterTimer);
@@ -523,12 +515,7 @@
         $('toast').textContent = text;
         show('toast', true);
         clearTimeout(toastTimer);
-        if (!sticky) toastTimer = setTimeout(function () { show('toast', false); }, 2600);
-    }
-
-    function tick() {
-        var d = new Date();
-        $('clock').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        if (!sticky) toastTimer = setTimeout(function () { show('toast', false); }, Math.max(2600, text.length * 75));
     }
 
     // Mantiene visible la fila seleccionada dentro de su columna.
@@ -545,21 +532,13 @@
 
     // ------------------------------------------------------------- modos
 
-    var SCREENS = ['shelf', 'guide', 'channel', 'search', 'proposal', 'manager', 'menu', 'prompt', 'settings', 'help'];
+    var SCREENS = ['guide', 'channel', 'search', 'proposal', 'manager', 'menu', 'prompt', 'settings', 'help'];
 
     function setMode(mode) {
         S.mode = mode;
         SCREENS.forEach(function (id) { show(id, mode === id); });
-        // En la guía el video se ve dentro de la tercera columna.
-        document.body.classList.toggle('framed', mode === 'guide');
-        if (mode !== 'guide') {
-            document.body.classList.remove('lifted');
-            clearTimeout(peekTimer);
-            G.aim = '';
-            if (S.videoId && S.started === S.videoId) hidePoster(); // quedó la imagen de otro canal
-        }
         if (mode !== 'watch' && mode !== 'controls') hideOsd();
-        $('osd').classList.toggle('full', mode === 'controls');
+        $('notice').classList.toggle('behind', mode === 'guide'); // el menú deja ver lo de atrás
         opening = '';
         if (mode !== 'search' && mode !== 'prompt') releaseInput();
     }
@@ -567,12 +546,10 @@
         if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
         document.body.focus();
     }
-    // Vuelve a lo que estaba puesto, sin pantallas encima.
+    // Vuelve a lo que estaba puesto, sin nada encima.
     function watch() {
-        G.home = null;
-        if (S.idle) return openShelf();
         setMode('watch');
-        showOsd(true);
+        hideOsd();
     }
 
     // --------------------------------------------------------- controles
@@ -580,17 +557,17 @@
     // on: 'line' (línea de tiempo) o 'buttons'. target: segundo elegido que YouTube aún no alcanza.
     var X = { on: 'line', i: 0, target: null, timer: null, settle: 0, last: 0, dir: 0, presses: 0 };
     var RATES = [1, 1.25, 1.5, 1.75, 2, 0.75];
+    var PAUSE = 1;                  // lugar del botón de pausa
 
-    function openControls() {
-        if (S.mode !== 'controls') { X.on = 'line'; X.i = 0; setMode('controls'); }
+    // on: dónde parte el foco. OK llega a los botones, en Pausa; ◀ ▶ a la línea de tiempo.
+    function openControls(on) {
+        if (S.mode !== 'controls') {
+            X.on = on || 'buttons';
+            X.i = PAUSE;
+            setMode('controls');
+        }
         showOsd(true);
     }
-    function closeControls() {
-        if (S.mode !== 'controls') return;
-        setMode('watch');
-        if (S.paused) showOsd(false); else hideOsd();
-    }
-
     function clockText(seconds) {
         var s = Math.max(0, Math.round(seconds)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
         return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + s % 60).slice(-2);
@@ -668,14 +645,16 @@
     }
 
     function controlButtons() {
-        var t = timesNow(), list = [];
-        list.push({ label: S.paused ? 'Reanudar' : 'Pausa', run: player.toggle });
-        if (t && t.live && !t.head) list.push({ label: 'Volver al vivo', run: function () { X.i = 0; jumpTo(t.end); } });
+        var t = timesNow(), list = [], on = S.videoId || S.byChannel;
+        list.push({ label: 'Menú', run: openGuide });
+        if (on) list.push({ label: S.paused ? 'Reanudar' : 'Pausa', run: player.toggle });
+        if (S.rec && liveOf(S.cur)) list.push({ label: 'Ver en vivo', run: function () { tune(S.cur); } });
+        if (t && t.live && !t.head) list.push({ label: 'Volver al vivo', run: function () { X.i = PAUSE; jumpTo(t.end); } });
         if (t && t.seekable) list.push({ label: 'Desde el inicio', run: function () { jumpTo(t.start); } });
         if (S.rec && S.queue.length) {
-            list.push({ label: 'Siguiente', run: function () { playNextChosen(function () { showVideos(S.token); }); } });
+            list.push({ label: 'Siguiente', run: function () { playNextChosen(function () { playLatest(S.token); }); } });
         }
-        list.push({ label: 'Subtítulos: ' + (store.captions() ? 'sí' : 'no'), run: toggleCaptions });
+        if (on) list.push({ label: 'Subtítulos: ' + (store.captions() ? 'sí' : 'no'), run: toggleCaptions });
         if (S.rec) {
             list.push({
                 label: 'Velocidad: ' + rateText(S.rate), run: function () {
@@ -684,15 +663,12 @@
                 }
             });
         }
-        list.push({ label: 'Videos del canal', run: function () { openShelf(watch); } });
+        list.push({ label: 'Videos del canal', run: openVideos });
         list.push({ label: store.has(store.FAV, S.cur) ? 'Quitar favorito' : 'Favorito', run: function () { toggleFav(S.cur); renderOsd(); } });
         return list;
     }
     function renderButtons() {
-        if (S.mode !== 'controls') {
-            $('osd-buttons').innerHTML = '<p><b>&#9664; &#9654;</b> retroceder y avanzar &nbsp; <b>&#9650; &#9660;</b> cambiar de canal &nbsp; <b>OK</b> temas y canales</p>';
-            return;
-        }
+        if (S.mode !== 'controls') { $('osd-buttons').innerHTML = ''; return; }
         var list = controlButtons();
         X.i = clamp(X.i, 0, list.length - 1);
         $('osd-buttons').innerHTML = list.map(function (b, k) {
@@ -700,20 +676,20 @@
         }).join('');
     }
 
+    // Salirse de la barra por arriba o por abajo también la oculta.
     function controlsKey(k) {
-        if (k === KEY.BACK) return closeControls();
-        if (k === KEY.CH_UP || k === KEY.CH_DOWN) return watchKey(k);
+        if (k === KEY.BACK) return watch();
         if (X.on === 'line') {
             if (k === KEY.LEFT || k === KEY.RIGHT) return scrub(k === KEY.LEFT ? -1 : 1);
             if (k === KEY.OK) return player.toggle();
-            if (k === KEY.UP) { closeControls(); return showOsd(true); }
+            if (k === KEY.UP) return watch();
             if (k === KEY.DOWN) { X.on = 'buttons'; return showOsd(true); }
         } else {
             var list = controlButtons();
             if (k === KEY.LEFT || k === KEY.RIGHT) { X.i = clamp(X.i + (k === KEY.LEFT ? -1 : 1), 0, list.length - 1); return showOsd(true); }
             if (k === KEY.OK) { list[X.i].run(); if (S.mode === 'controls') showOsd(true); return; }
             if (k === KEY.UP) { X.on = 'line'; return showOsd(true); }
-            if (k === KEY.DOWN) return;
+            if (k === KEY.DOWN) return watch();
         }
         watchKey(k);
     }
@@ -749,8 +725,7 @@
     // Los videos que se están ofreciendo en la pantalla actual y cuál está señalado.
     function onView() {
         if (S.mode === 'channel') return { videos: channelVideos(), at: C.row, reach: 7, draw: renderChannel };
-        if (S.mode === 'shelf') return { videos: offerOf(S.cur), at: H.i, reach: 4, draw: renderShelf };
-        if (S.mode === 'guide' && G.col === 'videos') return { videos: G.videos, at: G.vid - G.first, reach: 4, draw: renderGuide };
+        if (S.mode === 'guide' && G.col === 'videos') return { videos: G.videos, at: G.vid, reach: 4, draw: renderGuide };
         return {};
     }
 
@@ -784,6 +759,7 @@
         var v = videos[k], mode = S.mode;
         function go() { play(v, v.live ? [] : videos.slice(k + 1)); }
         if (!v || opening) return;
+        if (v.id === S.videoId) return watch();
         if (blocked[v.id]) return toast('Ese video no permite verse fuera de YouTube');
         if (v.live || allowed[v.id]) return go();
         opening = v.id;
@@ -799,97 +775,21 @@
         });
     }
 
-    // --------------------------------- fila de videos del canal sintonizado
+    // ------------------------------------------------------- menú general
 
-    // id: el video señalado, para no perderlo si la fila cambia mientras se elige.
-    var H = { i: 0, id: '', back: null };
-    var CARD = 43;                  // ancho de cada tarjeta con su separación, en rem
-
-    // back: a dónde vuelve si se abrió encima de lo que se está viendo.
-    function openShelf(back) {
-        H = { i: 0, id: S.videoId, back: back || null };
-        setMode('shelf');
-        renderShelf();
-        var token = S.token;
-        function draw() { if (S.mode === 'shelf' && token === S.token) renderShelf(); }
-        loadVideos(S.cur, draw);
-        if (age(S.cur.c) > FRESH) refresh(S.cur.c, true, draw);
-    }
-
-    function renderShelf() {
-        var entry = S.cur, list = currentList();
-        var inList = list.channels[S.i] && store.same(list.channels[S.i], entry);
-        var videos = offerOf(entry), n = videos ? videos.length : 0;
-        for (var k = 0; k < n; k++) if (videos[k].id === H.id) H.i = k;
-        H.i = clamp(H.i, 0, Math.max(0, n - 1));
-        var chosen = videos && videos[H.i];
-        if (chosen) H.id = chosen.id;
-        if (S.idle) showPoster(chosen ? yt.still(chosen.id) : '', true);
-
-        $('shelf').classList.toggle('over', !S.idle);
-        $('shelf-num').textContent = inList ? S.i + 1 : '';
-        $('shelf-meta').innerHTML = [esc(inList ? list.name : 'Búsqueda'), livesOf(entry).length ? 'En vivo y últimos videos' : 'No está en vivo: elige uno de sus últimos videos'].join('<i></i>');
-        $('shelf-name').innerHTML = logo(entry) + '<span>' + esc(entry.n) + '</span>';
-        $('shelf-near').innerHTML = nearHtml(list);
-        var html = '';
-        if (!videos) html = '<p class="empty">Consultando…</p>';
-        else if (!n) html = '<p class="empty">' + ((uploads[entry.c] || {}).failed ? 'YouTube no respondió. Cambia de canal y vuelve a intentarlo.' : 'Este canal no tiene videos que se puedan ver aquí.') + '</p>';
-        else for (k = Math.max(0, H.i - 3); k < Math.min(n, H.i + 6); k++) html += card(videos[k], k);
-        var scroll = $('shelf-cards').querySelector('.scroll');
-        scroll.innerHTML = html;
-        // El señalado queda segundo, para ver también el que se dejó atrás.
-        var x = 'translateX(' + -clamp((H.i - 1) * CARD, 0, Math.max(0, n * CARD - 173)) + 'rem)';
-        scroll.style.webkitTransform = x;
-        scroll.style.transform = x;
-        $('shelf-foot').innerHTML = '<b>&#9664; &#9654;</b> elegir &nbsp; <b>OK</b> ver &nbsp; ' + (H.back ? '<b>Volver</b> seguir viendo' : '<b>&#9650; &#9660;</b> cambiar de canal');
-        checkSoon();
-    }
-    function card(v, k) {
-        var mark = videoMark(v), part = !done[v.id] && v.minutes ? clamp((resume[v.id] || 0) / v.minutes * 100 / 60, 0, 100) : 0;
-        return '<div class="card-video' + (k === H.i ? ' sel' : '') + (blocked[v.id] ? ' blocked' : '') + '" style="left:' + k * CARD + 'rem" data-card="' + k + '">' +
-            '<div class="card-shot" style="background-image:url(' + yt.small(esc(v.id)) + ')">' +
-            (v.live ? '<b class="tag on-air">En vivo</b>' : '<b class="tag">' + lengthText(v.minutes) + '</b>') +
-            (part > 1 ? '<i style="width:' + part + '%"></i>' : '') + '</div>' +
-            '<strong>' + esc(v.title) + '</strong><span>' + esc(mark || (v.live ? viewers(v.viewers) : v.when)) + '</span></div>';
-    }
-
-    function shelfKey(k) {
-        if (k !== KEY.OK && opening) opening = ''; // se arrepintió
-        var videos = offerOf(S.cur) || [];
-        if (k === KEY.LEFT || k === KEY.RIGHT) {
-            H.i = clamp(H.i + (k === KEY.LEFT ? -1 : 1), 0, Math.max(0, videos.length - 1));
-            H.id = videos[H.i] ? videos[H.i].id : '';
-            return renderShelf();
-        }
-        if (k === KEY.OK || k === KEY.PLAY || k === KEY.PLAY_PAUSE) {
-            if (!videos.length) return k === KEY.OK ? openGuide() : undefined;
-            if (videos[H.i].id === S.videoId) return watch();
-            return tryVideo(videos, H.i, playFromShelf);
-        }
-        if (k === KEY.BACK && H.back) return H.back();
-        if (k === KEY.INFO || k === KEY.REWIND || k === KEY.FORWARD || k === KEY.PAUSE || k === KEY.CAPTION) return;
-        watchKey(k);
-    }
-    function playFromShelf(v, rest) {
-        tune(S.cur, listById(S.listId) ? S.listId : null, S.i, v, rest);
-        comeBack = function () { comeBack = null; openShelf(watch); };
-    }
-    // ------------------------------------------------------------- guía
-
-    // Tres columnas: temas, canales y, del canal señalado, lo que transmite y sus videos.
-    // vid: posición en la tercera; si hay ventana de video, la ventana es la 0 y la lista parte en 1 (first).
-    // pick: el video señalado, para no perderlo si la lista cambia.
-    // home: lo que se veía antes de abrir la guía. aim: canal en vivo que está por mostrarse en la ventana.
-    var G = { col: 'channels', list: 0, row: 0, vid: 0, pick: '', first: 0, videos: null, home: null, aim: '' };
-    var peekTimer = null, sideTimer = null;
+    // Tres columnas sobre el video, que sigue andando: temas, canales y, del canal señalado, lo que
+    // transmite y sus videos. Nada cambia de canal hasta pulsar OK.
+    // vid: posición en la tercera. pick: el video señalado, para no perderlo si la lista cambia.
+    var G = { col: 'channels', list: 0, row: 0, vid: 0, pick: '', videos: [] };
+    var sideTimer = null;
     var ACTIONS = [
         { label: 'Buscar en vivo', run: function () { openSearch(null); } },
         { label: 'Crear temática', run: function () { createTopic('', function () { backToGuide('Crear temática'); }); } },
         { label: 'Administrar temáticas', run: function () { openManager(); } },
         { label: 'Configuración', run: function () { openSettings(); } },
-        { label: 'Ayuda', run: function () { openHelp(); } }
+        { label: 'Ayuda', run: function () { openHelp(function () { backToGuide('Ayuda'); }); } },
+        { label: 'Salir', run: function () { exitApp(); } }
     ];
-
     function guideRows() { return store.lists().concat(ACTIONS); }
     function guideList() { return store.lists()[G.list] || null; }
 
@@ -927,29 +827,21 @@
         showGuide();
     }
     function showGuide() {
-        G.home = G.home || {
-            token: S.token, entry: S.cur, listId: S.listId, i: S.i, want: S.want, queue: S.queue, back: comeBack
-        };
+        comeBack = null;
         G.vid = 0;
         G.pick = '';
         setMode('guide');
         renderGuide();
     }
-    // Volver: si mirando la guía se cambió de canal, regresa a lo que se veía antes.
-    function leaveGuide() {
-        var h = G.home;
-        if (!h || !h.entry || h.token === S.token) return watch();
-        var list = listById(h.listId), i = h.i;
-        if (list) list.channels.forEach(function (e, k) { if (store.same(e, h.entry)) i = k; });
-        tune(h.entry, h.listId, i, h.want, h.queue, true);
-        comeBack = h.back;
-        watch();
+    // La tercera columna con los videos del canal que se está viendo.
+    function openVideos() {
+        var list = currentList(), here = list.channels[S.i];
+        if (!here || !store.same(here, S.cur) || store.hidden(list.id)) return openChannel(S.cur, watch);
+        openGuideAt(list.id, S.i);
+        G.col = 'videos';
+        G.pick = S.videoId;
+        renderGuide();
     }
-
-    // Canal señalado, y si es el que está puesto en el reproductor.
-    function guideRow() { return G.col === 'lists' ? null : channelRows(guideList())[G.row] || null; }
-    function isTuned(entry) { return !!S.cur && !S.idle && entry.c === S.cur.c; }
-
     function renderGuide() {
         var lists = store.lists();
         var html = '', heading = '';
@@ -971,7 +863,7 @@
         html = '';
         if (list && list.own && !list.channels.length) {
             html += '<p class="empty">' + (list.fixed
-                ? 'Aún no tienes favoritos. Mientras ves un canal, pulsa ▶, baja y elige Favorito.'
+                ? 'Aún no tienes favoritos. Mientras ves un canal, pulsa OK y elige Favorito.'
                 : 'Esta lista está vacía. Agrega los canales que quieras ver.') + '</p>';
         }
         rows.forEach(function (row, k) {
@@ -981,7 +873,7 @@
                 return;
             }
             var st = status(row.entry), live = liveOf(row.entry);
-            var tuned = S.cur && list.id === S.listId && row.i === S.i;
+            var tuned = S.cur && store.same(row.entry, S.cur);
             var videos = st === 'videos' && videosOf(row.entry), last = videos && videos[0];
             var line = live && st === 'live' ? live.title : st === 'unknown' ? 'Consultando…'
                 : last ? (last.when ? last.when.charAt(0).toUpperCase() + last.when.slice(1) + ' · ' : '') + last.title
@@ -1000,54 +892,30 @@
         sideTimer = setTimeout(function () { guideVideos(rows); }, 250);
     }
 
-    // Tercera columna. Con el canal en vivo, una ventana con la transmisión y sus videos debajo;
-    // si no transmite, sus últimos videos. Mientras se recorren los temas, lo que está puesto.
+    // Tercera columna: lo que transmite el canal señalado y sus videos. Mientras se recorren los
+    // temas, qué se está viendo.
     function renderSide(list, row) {
         var side = $('guide-side'), view = side.querySelector('.viewport');
         var entry = G.col === 'lists' ? null : row && row.entry;
-        var tuned = entry ? isTuned(entry) : !S.idle && !!S.videoId;
-        var live = entry && !tuned && status(entry) === 'live' ? liveOf(entry) : null;
-        var windowed = tuned || !!live;
-        var inside = tuned ? S.videoId : live ? live.id : '';
-        G.first = windowed ? 1 : 0;
-        G.videos = entry ? (offerOf(entry) || []).filter(function (v) { return v.id !== inside; }) : [];
-        if (G.pick) G.videos.forEach(function (v, k) { if (v.id === G.pick) G.vid = k + G.first; });
-        G.vid = clamp(G.vid, 0, Math.max(0, G.videos.length + G.first - 1));
-        G.pick = G.vid >= G.first && G.videos.length ? G.videos[G.vid - G.first].id : '';
+        var on = S.rec || (S.want && S.want.live ? S.want : S.cur && liveOf(S.cur));
+        G.videos = entry ? offerOf(entry) || [] : [];
+        if (G.pick) G.videos.forEach(function (v, k) { if (v.id === G.pick) G.vid = k; });
+        G.vid = clamp(G.vid, 0, Math.max(0, G.videos.length - 1));
+        if (G.videos.length) G.pick = G.videos[G.vid].id;
 
-        document.body.classList.toggle('lifted', windowed);
-        side.classList.toggle('windowed', windowed);
-        $('guide-frame').classList.toggle('sel', G.col === 'videos' && windowed && G.vid === 0);
-        // La imagen del canal señalado tapa el anterior hasta que parta su transmisión.
-        if (live) showPoster(yt.thumb(live.id), true);
-        else if (tuned && S.videoId && S.started === S.videoId) hidePoster();
-
-        var on = live || (tuned && (S.rec || S.want || liveOf(S.cur)));
-        side.querySelector('.panel-head').textContent = windowed || !entry ? '' : 'Últimos videos';
-        $('guide-now').innerHTML = !windowed || !on ? '' :
-            '<div class="osd-meta">' + [on.minutes ? '<b class="tag">Video</b>' : '<b class="tag on-air">En vivo</b>', esc(entry ? '' : S.cur.n), esc(videoLine(on.minutes ? on : { live: true, viewers: on.viewers }))].filter(Boolean).join('<i></i>') +
-            '</div><strong>' + esc(on.title) + '</strong>';
-
-        var at = G.vid - G.first, html = '';
-        if (entry && G.videos.length) html = videoRows(G.videos, Math.max(0, at), G.col === 'videos' && at >= 0, 'vid');
-        else if (entry && !windowed) html = '<p class="empty">' + (!videosOf(entry) ? 'Consultando…' : (uploads[entry.c] || {}).failed ? 'YouTube no respondió. Espera un momento y vuelve a intentarlo.' : 'Este canal no tiene videos que se puedan ver aquí.') + '</p>';
-        view.querySelector('.scroll').innerHTML = html;
+        side.querySelector('.panel-head').textContent = !entry ? '' : status(entry) === 'live' ? 'En vivo y últimos videos' : 'Últimos videos';
+        $('guide-now').innerHTML = entry || !S.cur ? '' : '<h3>Estás viendo</h3><div class="osd-name">' + logo(S.cur) + '<span>' + esc(S.cur.n) + '</span></div>' +
+            (on ? '<p>' + esc(on.title) + '</p>' : '');
+        view.querySelector('.scroll').innerHTML = !entry ? '' : G.videos.length ? videoRows(G.videos, G.vid, G.col === 'videos', 'vid')
+            : '<p class="empty">' + (!videosOf(entry) ? 'Consultando…' : (uploads[entry.c] || {}).failed ? 'YouTube no respondió. Espera un momento y vuelve a intentarlo.' : 'Este canal no tiene videos que se puedan ver aquí.') + '</p>';
         scrollTo(view, view.querySelector('.sel'));
 
-        $('guide-foot').innerHTML = G.col === 'lists' ? (list ? '<b>&#9654;</b> canales &nbsp; <b>Volver</b> cerrar' : '<b>OK</b> elegir &nbsp; <b>Volver</b> cerrar')
+        $('guide-foot').innerHTML = (G.col === 'lists' ? (list ? '<b>OK</b> ver sus canales' : '<b>OK</b> elegir')
             : !entry ? '<b>OK</b> elegir &nbsp; <b>&#9664;</b> temas'
-                : G.col === 'channels' ? '<b>OK</b> ' + (windowed ? 'ver en pantalla completa' : 'elegir un video') + ' &nbsp; <b>&#9654;</b> videos &nbsp; <b>&#9664;</b> temas'
-                    : '<b>OK</b> ver &nbsp; <b>&#9664;</b> canales &nbsp; <b>&#9654;</b> programas y opciones';
+                : G.col === 'channels' ? '<b>OK</b> ver este canal &nbsp; <b>&#9654;</b> elegir un video &nbsp; <b>&#9664;</b> temas'
+                    : '<b>OK</b> ver &nbsp; <b>&#9664;</b> canales &nbsp; <b>&#9654;</b> más del canal') + ' &nbsp; <b>Volver</b> al video';
         if (G.col === 'videos') checkSoon();
-
-        // Al detenerse en un canal en vivo, la ventana lo muestra.
-        var aim = live ? list.id + '|' + row.i : '';
-        if (aim === G.aim) return;
-        G.aim = aim;
-        clearTimeout(peekTimer);
-        if (aim) peekTimer = setTimeout(function () { tune(entry, list.id, row.i, null, null, true); renderGuide(); }, PEEK);
     }
-
     // Consulta de a uno los videos de los canales a la vista, partiendo por el señalado.
     var guideAsking = false;
     function guideVideos(rows) {
@@ -1068,22 +936,21 @@
         });
     }
 
-    // Deja en pantalla completa el canal en vivo señalado. Si ya se ve en la ventana, sin recargarlo.
+    // Cambia al canal señalado. Si es el que se está viendo, solo cierra el menú.
     function enter(entry, list, i) {
-        if (!isTuned(entry) || (!S.videoId && !S.byChannel)) { setMode('watch'); return tune(entry, list.id, i); }
-        leaving(entry, list.id);
-        S.cur = entry;
+        var same = S.cur && store.same(entry, S.cur) && (S.videoId || S.byChannel) && !(S.rec && liveOf(entry));
+        watch();
+        if (!same) return tune(entry, list.id, i);
         S.listId = list.id;
         S.i = i;
         store.setLast(list.id, i);
-        watch();
     }
 
     function guideKey(k) {
         var rows;
         if (k !== KEY.OK) opening = ''; // se arrepintió
         G.pick = '';
-        if (k === KEY.BACK) return leaveGuide();
+        if (k === KEY.BACK || k === KEY.GUIDE || k === KEY.CH_LIST) return watch();
         if (G.col === 'lists') {
             rows = guideRows();
             if (k === KEY.UP || k === KEY.DOWN) {
@@ -1103,48 +970,34 @@
         rows = channelRows(list);
         var row = rows[G.row], was = G.row;
         if (G.col === 'videos' && row && row.entry) {
-            var n = G.videos.length + G.first;
+            var last = Math.max(0, G.videos.length - 1);
             if (k === KEY.UP) G.vid = Math.max(0, G.vid - 1);
-            else if (k === KEY.DOWN) G.vid = Math.min(n - 1, G.vid + 1);
-            else if (k === KEY.CH_UP) G.vid = clamp(G.vid - 4, 0, n - 1);
-            else if (k === KEY.CH_DOWN) G.vid = clamp(G.vid + 4, 0, n - 1);
+            else if (k === KEY.DOWN) G.vid = Math.min(last, G.vid + 1);
+            else if (k === KEY.CH_UP) G.vid = clamp(G.vid - 7, 0, last);
+            else if (k === KEY.CH_DOWN) G.vid = clamp(G.vid + 7, 0, last);
             else if (k === KEY.LEFT) G.col = 'channels';
             else if (k === KEY.RIGHT) return openChannel(row.entry, function () { openGuideAt(list.id, row.i); }, list, row.i);
-            else if (k === KEY.OK) {
-                if (G.vid < G.first) return enter(row.entry, list, row.i);
-                return tryVideo(G.videos, G.vid - G.first, function (v, rest) { playFromGuide(row.entry, list, row.i, v, rest); });
-            }
+            else if (k === KEY.OK) return tryVideo(G.videos, G.vid, function (v, rest) { playFromGuide(row.entry, list, row.i, v, rest); });
             return renderGuide();
         }
 
-        if (k === KEY.UP) G.row = (G.row - 1 + rows.length) % rows.length;
-        else if (k === KEY.DOWN) G.row = (G.row + 1) % rows.length;
+        if (k === KEY.UP) G.row = (G.row - 1 + rows.length) % (rows.length || 1);
+        else if (k === KEY.DOWN) G.row = (G.row + 1) % (rows.length || 1);
         else if (k === KEY.CH_UP) G.row = clamp(G.row - 7, 0, rows.length - 1);
         else if (k === KEY.CH_DOWN) G.row = clamp(G.row + 7, 0, rows.length - 1);
         else if (k === KEY.LEFT) G.col = 'lists';
-        else if (k === KEY.OK && row && row.run) return row.run();
-        else if (k === KEY.OK && row && (G.first || status(row.entry) === 'unknown')) return enter(row.entry, list, row.i);
-        else if ((k === KEY.OK || k === KEY.RIGHT) && row && row.entry && G.videos.length) {
-            G.col = 'videos';
-            G.vid = Math.min(G.first, G.videos.length + G.first - 1);
-        }
+        else if (k === KEY.OK && row) return row.run ? row.run() : enter(row.entry, list, row.i);
+        else if (k === KEY.RIGHT && row && row.entry && G.videos.length) G.col = 'videos';
         if (G.row !== was) G.vid = 0;
         renderGuide();
     }
 
     function playFromGuide(entry, list, i, v, rest) {
-        setMode('watch');
+        watch();
         tune(entry, list.id, i, v, rest);
-        comeBack = function () {
-            comeBack = null;
-            openGuideAt(list.id, i);
-            // Quedar en el que sigue al que se está viendo, que pasó a la ventana.
-            G.col = 'videos';
-            (offerOf(entry) || []).forEach(function (x, k) { if (x.id === S.videoId) G.vid = k + 1; });
-            G.pick = '';
-            renderGuide();
-        };
+        comeBack = openVideos;
     }
+
     // -------------------------------------------------- menú de opciones
 
     var M = { items: [], i: 0, back: null };
@@ -1536,6 +1389,7 @@
             renderChannel();
         };
     }
+
     // --------------------------------------------- propuesta de canales
 
     var N = { rows: null };         // propuesta en curso
@@ -1696,7 +1550,7 @@
         view.querySelector('.scroll').innerHTML = html;
         scrollTo(view, view.querySelector('.sel'));
         box.querySelector('.panel-foot').innerHTML = A.moving ? '<b>&#9650; &#9660;</b> mover &nbsp; <b>OK</b> dejar aquí'
-            : '<b>OK</b> ' + (rows[A.row].run ? 'elegir' : 'opciones') + ' &nbsp; <b>Volver</b> a la guía';
+            : '<b>OK</b> ' + (rows[A.row].run ? 'elegir' : 'opciones') + ' &nbsp; <b>Volver</b> al menú';
     }
 
     function managerKey(k) {
@@ -1792,7 +1646,8 @@
         else if (k === KEY.OK) {
             store.setTheme(TL.THEMES[themeAt].id);
             toast('Tema ' + TL.THEMES[themeAt].name);
-            return watch();
+            watch();
+            return showOsd(true);
         } else if (k === KEY.BACK) {
             TL.applyTheme(store.theme());
             setMode('guide');
@@ -1803,20 +1658,25 @@
 
     // ------------------------------------------------------------- ayuda
 
-    function openHelp() {
+    var closeHelp = null;
+
+    // back: a dónde vuelve. Sin él, es la bienvenida.
+    function openHelp(back) {
         var rows = [
-            ['&#9650; &#9660; o CH', 'Cambiar de canal. Si no está en vivo, eliges uno de sus últimos videos'],
+            ['&#9650; &#9660; o CH', 'Cambiar de canal. Si no está en vivo, ves su último video'],
+            ['OK', 'Mostrar la barra del canal, con pausa, subtítulos y más'],
+            ['Volver', 'Abrir el menú y cerrarlo. Con la barra abierta, ocultarla'],
             ['&#9664; &#9654;', 'Retroceder y avanzar, también en vivo'],
-            ['&#9664; &#9654; y &#9660;', 'Pausa, subtítulos, velocidad y videos del canal'],
-            ['OK', 'Abrir los temas, sus canales y los videos de cada uno'],
             ['0 – 9', 'Ir directo a un número de canal'],
             ['<i class="k red"></i>', 'Guardar o quitar de favoritos'],
             ['<i class="k green"></i>', 'Buscar canales en vivo'],
             ['<i class="k yellow"></i>', 'Agregar este canal a una lista'],
             ['<i class="k blue"></i>', 'Volver al canal anterior']
-        ];        $('help').innerHTML = '<div class="card"><h2>Tu control remoto</h2>' + rows.map(function (r) {
+        ];
+        closeHelp = back || function () { watch(); showOsd(true); };
+        $('help').innerHTML = '<div class="card"><h2>Tu control remoto</h2>' + rows.map(function (r) {
             return '<div class="help-row"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>';
-        }).join('') + '<div class="panel-foot"><b>OK</b> empezar a ver</div></div>';
+        }).join('') + '<div class="panel-foot">' + (back ? '<b>Volver</b> al menú' : '<b>OK</b> empezar a ver') + '</div></div>';
         setMode('help');
     }
 
@@ -1832,12 +1692,12 @@
         switch (k) {
             case KEY.CH_UP: case KEY.UP: return zap(1);
             case KEY.CH_DOWN: case KEY.DOWN: return zap(-1);
-            case KEY.LEFT: openControls(); return scrub(-1);
-            case KEY.RIGHT: openControls(); return scrub(1);
-            case KEY.REWIND: openControls(); return scrub(-1, 30);
-            case KEY.FORWARD: openControls(); return scrub(1, 30);
-            case KEY.OK: case KEY.CH_LIST: case KEY.GUIDE: return openGuide();
-            case KEY.INFO: return openControls();
+            case KEY.LEFT: openControls('line'); return scrub(-1);
+            case KEY.RIGHT: openControls('line'); return scrub(1);
+            case KEY.REWIND: openControls('line'); return scrub(-1, 30);
+            case KEY.FORWARD: openControls('line'); return scrub(1, 30);
+            case KEY.OK: case KEY.INFO: return openControls();
+            case KEY.CH_LIST: case KEY.GUIDE: return openGuide();
             case KEY.CAPTION: openControls(); return toggleCaptions();
             case KEY.BLUE: case KEY.PREV_CH: return backToPrevious();
             case KEY.RED: toggleFav(S.cur); return showOsd(true);
@@ -1846,12 +1706,7 @@
             case KEY.PLAY_PAUSE: openControls(); return player.toggle();
             case KEY.PLAY: return player.play();
             case KEY.PAUSE: case KEY.STOP: openControls(); return player.pause();
-            case KEY.BACK:
-                if (comeBack) return comeBack();
-                return openMenu('¿Salir de TubeLive?', [
-                    { label: 'Seguir viendo', run: watch },
-                    { label: 'Salir', run: exitApp }
-                ], watch);
+            case KEY.BACK: return (comeBack || openGuide)();
         }
         if (k >= 48 && k <= 57) dial(k - 48);
     }
@@ -1889,7 +1744,6 @@
         switch (S.mode) {
             case 'watch': return watchKey(k);
             case 'controls': return controlsKey(k);
-            case 'shelf': return shelfKey(k);
             case 'guide': return guideKey(k);
             case 'channel': return channelKey(k);
             case 'manager': return managerKey(k);
@@ -1899,7 +1753,7 @@
             case 'prompt': return P.back();
             case 'settings': return settingsKey(k);
             case 'help':
-                if (k === KEY.OK || k === KEY.BACK) { store.setHelpSeen(); watch(); }
+                if (k === KEY.OK || k === KEY.BACK) { store.setHelpSeen(); closeHelp(); }
         }
     }
 
@@ -1909,14 +1763,13 @@
         var el = ev.target;
         while (el && el !== document.body && !(el.dataset && Object.keys(el.dataset).length)) el = el.parentNode;
         if (!el || el === document.body) {
-            if (S.mode === 'watch') openGuide();
+            if (S.mode === 'watch') openControls(); else if (S.mode === 'controls') watch();
             return;
         }
         var d = el.dataset;
         if (d.list !== undefined) { G.col = 'lists'; G.list = +d.list; guideKey(KEY.OK); }
         else if (d.row !== undefined) { G.col = 'channels'; G.row = +d.row; guideKey(KEY.OK); }
-        else if (d.vid !== undefined) { G.col = 'videos'; G.vid = +d.vid + G.first; guideKey(KEY.OK); }
-        else if (d.card !== undefined) { H.i = +d.card; H.id = ''; shelfKey(KEY.OK); }
+        else if (d.vid !== undefined) { G.col = 'videos'; G.vid = +d.vid; guideKey(KEY.OK); }
         else if (d.button !== undefined) { X.on = 'buttons'; X.i = +d.button; controlsKey(KEY.OK); }
         else if (d.tab !== undefined) { C.col = 'tabs'; pickTab(channelTabs()[+d.tab]); channelKey(KEY.OK); }
         else if (d.video !== undefined) { C.col = 'videos'; C.row = +d.video; channelKey(KEY.OK); }
@@ -1937,13 +1790,15 @@
     player.init({
         playing: function (videoId) {
             if (stale(videoId)) return;
+            var fresh = S.started !== S.videoId || S.byChannel;
             S.started = S.videoId;
             S.paused = false;
             S.tries = 0;
             if (TL.zapStart) { TL.lastZapMs = Date.now() - TL.zapStart; TL.zapStart = 0; }
             hidePoster();
             hideNotice();
-            showOsd(true);
+            // Al reanudar o saltar dentro del mismo video, la barra no reaparece si ya se ocultó.
+            if (fresh || S.mode === 'controls') showOsd(true);
             if (S.mode === 'guide') renderGuide();
             preloadNear();
         },
@@ -1951,13 +1806,13 @@
         ended: function () {
             if (!S.cur || !S.videoId) return;
             var token = S.token, finished = S.videoId, video = !!S.rec;
-            if (video) { done[finished] = true; delete resume[finished]; }
+            if (video) { done[finished] = true; delete resume[finished]; delete drift[finished]; }
             playNextChosen(function () {
-                if (video) return showVideos(token);
+                if (video) return playLatest(token);
                 refresh(S.cur.c, true, function () {
                     if (token !== S.token) return;
                     var next = liveOf(S.cur);
-                    if (next && next.id !== finished) playLive(next); else showVideos(token);
+                    if (next && next.id !== finished) playLive(next); else playLatest(token);
                 });
             });
         },
@@ -1971,11 +1826,8 @@
             // 100: ya no existe. 101 y 150: el dueño no permite verlo en otras apps. Probar otra señal del canal.
             blocked[S.videoId] = true;
             if (S.want) toast('Ese video no permite verse fuera de YouTube');
-            if (S.tries++ >= 3) return showVideos(S.token);
-            playNextChosen(function () {
-                var next = liveOf(S.cur);
-                if (next) playLive(next); else showVideos(S.token);
-            });
+            if (S.auto || S.tries++ >= 3) return playLatest(S.token);
+            playNextChosen(function () { playCurrent(S.token); });
         },
         muted: function (yes) {
             if (yes) toast('Sin sonido. Pulsa cualquier tecla para activarlo.', true);
@@ -1996,8 +1848,6 @@
     }, 400);
 
     player.setCaptions(store.captions());
-    tick();
-    setInterval(tick, 5000);
     setInterval(function () { if (!$('osd').classList.contains('hidden')) renderLine(); }, 500);
     setInterval(followChannel, 3 * MINUTE);
     setInterval(function () { warmList(currentList(), S.i); }, 5 * MINUTE);

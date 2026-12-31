@@ -1,35 +1,41 @@
 # TubeLive
 
-Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo si están transmitiendo, sus últimos videos si no. Es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube).
+Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo si están transmitiendo, su último video si no. Es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube).
 
 ## Control remoto
 
 | Tecla | Qué hace |
 | --- | --- |
-| CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Si transmite, se ve el vivo; si no, una fila con sus últimos videos: ◀ ▶ para elegir y OK para ver |
+| CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Si transmite, se ve el vivo; si no, su último video, ya empezado |
+| OK | Muestra la barra del canal, con los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, videos del canal y favorito |
+| Volver | Abre el menú y lo cierra. Con la barra abierta, la oculta |
 | ◀ ▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
-| ◀ ▶ y luego ▼ | Botones: pausa, volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, videos del canal y favorito |
-| OK | Abre la guía |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
 | Verde | Busca canales en vivo |
 | Amarillo | Agrega el canal a una lista propia |
 | Azul | Vuelve al canal anterior |
 | Play/Pausa | Pausa y sigue donde quedó. En un vivo, **Volver al vivo** alcanza el presente |
-| Volver | Cierra lo que esté abierto, o pregunta si quieres salir |
 
-## La guía
+La barra se oculta sola a los pocos segundos. A su derecha siempre dice qué hacen OK y Volver en ese momento.
 
-Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra.
+## Canales que no están en vivo
 
-Al señalar un canal en vivo, la tercera columna lo muestra en una ventana; OK lo agranda sin volver a cargarlo y Volver regresa a lo que se estaba viendo. Si el canal no transmite, ahí están sus últimos videos. Con ▶ desde esa columna se abre la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otra lista, reordenarlo o quitarlo.
+Se ve su video más reciente desde un punto al azar de su primer tercio, como quien enciende la televisión con el programa empezado. **Desde el inicio** lo lleva al comienzo, y al volver al canal sigue donde quedó. Cuando termina, sigue el próximo video del canal. Si entretanto el canal empieza a transmitir, la app avisa y la barra ofrece **Ver en vivo**.
 
-Al terminar un video sigue el próximo, y Volver regresa a donde se eligió. Los videos marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
+## El menú
+
+Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra, y nada cambia de canal hasta pulsar OK.
+
+OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otra lista, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
+
+Al final de la primera columna están las opciones y **Salir**.
 
 **Subtítulos:** se muestran en español. Si el video solo los trae en otro idioma, YouTube los traduce; en vivo quedan en el idioma original. No todos los videos traen.
+
 ## Crear una temática
 
-En la guía, **Crear temática** pide un tema, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
+En el menú, **Crear temática** pide un tema, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
 
 No usa inteligencia artificial ni necesita una cuenta. Cruza varias búsquedas de YouTube, aprende qué palabras comparten los resultados y revisa cada canal: cuánto habla del tema, si sigue activo, si está en vivo y si se deja ver fuera de YouTube. Si un canal también trata otras cosas, la temática muestra solo lo que calza con el tema.
 
@@ -68,15 +74,16 @@ Para actualizar, sube el número de `version` en `package.json`, genera el paque
 - **Música y ambiente:** Música 24/7, Música en español, Para relajarse.
 - **Mundo:** Mascotas y animales, Naturaleza y espacio, Ciudades y trenes, Fe.
 
-Están en [app/js/channels.js](app/js/channels.js). Cada línea es un canal de YouTube, con su nombre y su ID. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se ve la que tiene más espectadores, o la que calce con el texto `m`; las otras quedan en la tercera columna de la guía.
+Están en [app/js/channels.js](app/js/channels.js). Cada línea es un canal de YouTube, con su nombre y su ID. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se ve la que tiene más espectadores, o la que calce con el texto `m`; las otras quedan en la tercera columna del menú.
 
 Las temáticas propias y los favoritos se crean desde la TV y quedan guardados en ella.
 
 ## Temas gráficos
 
-En la guía, al final de la columna izquierda está **Configuración**: desde la primera lista basta con subir (▲) para llegar. Hay dos: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
+**Configuración** está al final de la primera columna del menú: subiendo (▲) desde la primera lista se llega antes. Hay dos temas: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
 
 Los colores y formas están en [app/css/themes.css](app/css/themes.css) y la lista en [app/js/themes.js](app/js/themes.js).
+
 ## Límites conocidos
 
 - **Canal 13 no está.** Su dueño bloquea la reproducción fuera de YouTube en todas sus señales (13, 13C, 13 Pop y 13 Rec). T13, su canal de noticias, sí funciona. Si agregas un canal con ese bloqueo, la app lo avisa.
