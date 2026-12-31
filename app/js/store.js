@@ -57,7 +57,7 @@
     }
     function copyOf(entry) {
         var copy = { n: entry.n, c: entry.c };
-        ['m', 'r', 'v', 't', 'only'].forEach(function (k) { if (entry[k]) copy[k] = entry[k]; });
+        ['m', 'v', 't', 'only'].forEach(function (k) { if (entry[k]) copy[k] = entry[k]; });
         return copy;
     }
 
@@ -132,8 +132,12 @@
         last: function () { return data.last; },
         setLast: function (listId, index) { data.last = { list: listId, i: index }; save(); },
 
-        helpSeen: function () { return !!data.help; },
-        setHelpSeen: function () { data.help = 1; save(); },
+        // El número sube cuando cambian las teclas, para mostrar la ayuda una vez más.
+        helpSeen: function () { return data.help >= 2; },
+        setHelpSeen: function () { data.help = 2; save(); },
+
+        captions: function () { return !!data.captions; },
+        setCaptions: function (yes) { data.captions = yes ? 1 : 0; save(); },
 
         theme: function () { return data.theme || ''; },
         setTheme: function (id) { data.theme = id; save(); },

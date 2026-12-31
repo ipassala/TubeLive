@@ -228,14 +228,14 @@
                         .sort(function (a, b) { return a.age - b.age; });
                     var newest = usable.length ? usable[0].age : Infinity;
                     if (!lives.length && newest > STALE) return cb(null);
-                    // Duración mínima según lo que publica últimamente: así no se cuelan los avances cortos.
-                    entry.r = [20, 8, 3].filter(function (min) {
+                    // Para mostrar y comprobar, un video de verdad y no un avance corto: el largo depende del canal.
+                    var least = [20, 8, 3].filter(function (min) {
                         return usable.slice(0, 10).filter(function (v) { return v.minutes >= min; }).length >= 3;
                     })[0] || 3;
 
                     // Títulos en otro alfabeto: se ofrece, pero sin marcar.
                     var foreign = titles.filter(function (s) { return /[\u0370-\u1fff\u3040-\ud7af]/.test(s); }).length > titles.length / 2;
-                    var long = usable.filter(function (v) { return v.minutes >= entry.r; });
+                    var long = usable.filter(function (v) { return v.minutes >= least; });
                     playable(lives.concat(long).slice(0, 2), function (ok) {
                         if (stopped) return;
                         if (!ok) { blockedNames.push(entry.n); return cb(null); }

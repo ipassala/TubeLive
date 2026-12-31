@@ -8,11 +8,7 @@
 
     TL.THEMES = [
         { id: 'original', name: 'Original', about: 'Petróleo y menta' },
-        { id: 'cine', name: 'Cine', about: 'Terciopelo y ampolletas' },
-        { id: 'neon', name: 'Neón', about: 'Letrero encendido' },
-        { id: 'dia', name: 'Día', about: 'Claro, para ver con sol' },
-        { id: 'teletexto', name: 'Teletexto', about: 'Como en los 80' },
-        { id: 'cordillera', name: 'Cordillera', about: 'Los Andes al atardecer' }
+        { id: 'dia', name: 'Claro', about: 'Para ver con luz de día' }
     ];
 
     TL.themeIndex = function (id) {

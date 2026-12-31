@@ -19,16 +19,38 @@
     </div>
 
     <div id="osd" class="osd skin hidden">
-        <div id="osd-num" class="osd-num"></div>
-        <div id="osd-main" class="osd-main">
-            <div id="osd-meta" class="osd-meta"></div>
-            <div id="osd-name" class="osd-name"></div>
-            <div id="osd-title" class="osd-title"></div>
+        <div class="osd-row">
+            <div id="osd-num" class="osd-num"></div>
+            <div class="osd-main">
+                <div id="osd-meta" class="osd-meta"></div>
+                <div id="osd-name" class="osd-name"></div>
+                <div id="osd-title" class="osd-title"></div>
+            </div>
+            <div class="osd-side">
+                <div id="clock" class="clock"></div>
+                <div id="osd-near" class="osd-near"></div>
+            </div>
         </div>
-        <div id="osd-side" class="osd-side">
-            <div id="clock" class="clock"></div>
-            <div id="osd-near" class="osd-near"></div>
+        <div id="osd-line" class="osd-line off">
+            <span id="line-from"></span>
+            <div class="line"><i id="line-done"></i><b id="line-dot"></b><em id="line-tip"></em></div>
+            <span id="line-to"></span>
         </div>
+        <div id="osd-buttons" class="osd-buttons"></div>
+    </div>
+
+    <!-- El canal sintonizado no transmite: sus últimos videos, para elegir. -->
+    <div id="shelf" class="shelf skin hidden">
+        <div class="osd-row">
+            <div id="shelf-num" class="osd-num"></div>
+            <div class="osd-main">
+                <div id="shelf-meta" class="osd-meta"></div>
+                <div id="shelf-name" class="osd-name"></div>
+            </div>
+            <div class="osd-side"><div id="shelf-near" class="osd-near"></div></div>
+        </div>
+        <div id="shelf-cards" class="shelf-cards"><div class="scroll"></div></div>
+        <div id="shelf-foot" class="panel-foot"></div>
     </div>
     <div id="dial" class="dial skin hidden"></div>
 
@@ -37,14 +59,21 @@
         <div id="guide-channels" class="guide-channels">
             <div class="panel-head"></div>
             <div class="viewport"><div class="scroll"></div></div>
-            <div class="panel-foot"></div>
+        </div>
+        <!-- Cuando el canal transmite, #stage se pone sobre #guide-frame. -->
+        <div id="guide-side" class="guide-side">
+            <div id="guide-frame" class="guide-frame"></div>
+            <div class="panel-head"></div>
+            <div id="guide-now" class="guide-now"></div>
+            <div class="viewport"><div class="scroll"></div></div>
+            <div id="guide-foot" class="panel-foot"></div>
         </div>
     </div>
 
-    <!-- Ficha de un canal: en vivo, últimos videos, programas y opciones. Mismas columnas que la guía. -->
-    <div id="channel" class="guide skin hidden">
-        <div id="channel-tabs" class="guide-lists"><div class="scroll"></div></div>
-        <div id="channel-videos" class="guide-channels">
+    <!-- Ficha de un canal: en vivo, últimos videos, programas y opciones. -->
+    <div id="channel" class="page skin hidden">
+        <div id="channel-tabs" class="page-tabs"><div class="scroll"></div></div>
+        <div id="channel-videos" class="page-videos">
             <div class="panel-head"></div>
             <div class="viewport"><div class="scroll"></div></div>
             <div class="panel-foot"></div>

@@ -1,12 +1,12 @@
 /*
  * Listas temáticas que vienen con la app. Para cambiarlas basta editar este archivo.
+ * Cada entrada es un canal de YouTube: si está transmitiendo se ve en vivo y, si no, se ofrecen
+ * sus últimos videos.
  *
  *   n: nombre que se muestra
  *   c: ID del canal de YouTube (empieza con UC)
- *   m: opcional. Texto (regex) que debe tener el título, para canales con varias señales a la vez.
- *      Sin "m" se elige la transmisión con más espectadores.
- *   r: opcional. Si el canal no está en vivo, poner sus últimos videos de al menos r minutos.
- *      Sin "r", un canal que no está transmitiendo se salta al hacer zapping.
+ *   m: opcional. Texto (regex) del título que se prefiere cuando el canal tiene varias señales a la
+ *      vez. Sin "m" se elige la que tiene más espectadores.
  */
 (function () {
     'use strict';
@@ -58,14 +58,14 @@
         },
         {
             id: 'chile-streaming', name: 'Streaming de Chile', channels: [
-                { n: 'Once', c: 'UCtAgHOoYy1VO7dOOG-9UeBg', r: 30 },
-                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww', r: 30 },
-                { n: 'Somos Fabuloso', c: 'UCaQh8FH5ET2bZQ7rBTdFmUw', r: 30 },
-                { n: 'Turno', c: 'UCoMBIlBDtaxuqUfTLzV6PDQ', r: 30 },
-                { n: 'Sin Filtros', c: 'UC-nTFv8vp1k9vFqCPqGmv1Q', r: 30 },
-                { n: 'Yuly', c: 'UCCOy8XWnsWBj2kmrulT6YnA', r: 30 },
-                { n: 'Porcel TV', c: 'UCMuirEHovhLHe0Z8d92xTWQ', r: 30 },
-                { n: 'Dantesco Media', c: 'UCw8OGD8evLqVpV6xeKz7DWw', r: 30 },
+                { n: 'Once', c: 'UCtAgHOoYy1VO7dOOG-9UeBg' },
+                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww' },
+                { n: 'Somos Fabuloso', c: 'UCaQh8FH5ET2bZQ7rBTdFmUw' },
+                { n: 'Turno', c: 'UCoMBIlBDtaxuqUfTLzV6PDQ' },
+                { n: 'Sin Filtros', c: 'UC-nTFv8vp1k9vFqCPqGmv1Q' },
+                { n: 'Yuly', c: 'UCCOy8XWnsWBj2kmrulT6YnA' },
+                { n: 'Porcel TV', c: 'UCMuirEHovhLHe0Z8d92xTWQ' },
+                { n: 'Dantesco Media', c: 'UCw8OGD8evLqVpV6xeKz7DWw' },
                 { n: 'Tevex', c: 'UC_ikcfLiZgPmw5P8Zre8YWg' },
                 { n: 'CNN Chile', c: 'UCpOAcjJNAp0Y0fhznRrXIJQ' },
                 { n: 'La Tercera', c: 'UCEQ_IiWGNvyvwSF3Sd-aQFA' },
@@ -80,24 +80,24 @@
         },
         {
             id: 'chile-podcasts', name: 'Podcasts de Chile', channels: [
-                { n: 'Tomás Va a Morir', c: 'UChGSXxcUvXES8Q7Le93a8oQ', r: 20 },
-                { n: 'Vamo a Calmarno', c: 'UCZkQafWjqvkpFUgkU1CAUsQ', r: 20 },
-                { n: 'Lo Que Importa', c: 'UChWYrrNbOat3LC_hcoGqefQ', r: 20 },
-                { n: 'Emisor Podcasting', c: 'UCmBtYC3tY2BMCdmoy8IH1LQ', r: 20 },
-                { n: 'Podium Podcast', c: 'UCVpssE3Xsat6YIig1rD-ywQ', r: 20 },
-                { n: 'De Mal en Peor', c: 'UCJyL1CE7uG30TAgSWHPUWmg', r: 20 },
-                { n: 'Hasta que el Podcast nos Separe', c: 'UCGc0m8chq_blZAFO9_HJ2gA', r: 20 },
-                { n: '2 Completos y 1 Wantán', c: 'UCrZcJTgq7lHwNWxLKZlJtrA', r: 20 },
-                { n: 'Free Solo', c: 'UCmBIkirviRhv8pMy8m-tR4w', r: 20 },
-                { n: 'Pioneros de la República', c: 'UCwJKdHErPjexuQdJvWj9uzw', r: 20 },
-                { n: 'La Cosa Nostra', c: 'UCv_vFvFjEXgBcvw1QGsjBzA', r: 20 },
-                { n: 'Nicole Podcast', c: 'UC2FVjIdvd3kT-H_ZYgW6idg', r: 20 },
-                { n: 'Un Amigo Me Contó', c: 'UCHWsJVomgV9FKLVIvmXBYeQ', r: 20 },
-                { n: 'Somos Rentable', c: 'UCfLXn7TBKxVajtY2dInmGkQ', r: 20 },
-                { n: 'Nico Luengos', c: 'UC2UsNVJMSb9FUuZoRYIrzEQ', r: 20 },
-                { n: 'Arturo Vidal', c: 'UCXzyR2pGwwxnnCKcCkRVLUA', r: 20 },
-                { n: 'Cómo te lo Explico', c: 'UCPIRMaZ1U_5s0UeXQWfSP0g', r: 20 },
-                { n: 'Chile Podcast', c: 'UCHNGefBZUsgZXGmI16iVoxg', r: 20 }
+                { n: 'Tomás Va a Morir', c: 'UChGSXxcUvXES8Q7Le93a8oQ' },
+                { n: 'Vamo a Calmarno', c: 'UCZkQafWjqvkpFUgkU1CAUsQ' },
+                { n: 'Lo Que Importa', c: 'UChWYrrNbOat3LC_hcoGqefQ' },
+                { n: 'Emisor Podcasting', c: 'UCmBtYC3tY2BMCdmoy8IH1LQ' },
+                { n: 'Podium Podcast', c: 'UCVpssE3Xsat6YIig1rD-ywQ' },
+                { n: 'De Mal en Peor', c: 'UCJyL1CE7uG30TAgSWHPUWmg' },
+                { n: 'Hasta que el Podcast nos Separe', c: 'UCGc0m8chq_blZAFO9_HJ2gA' },
+                { n: '2 Completos y 1 Wantán', c: 'UCrZcJTgq7lHwNWxLKZlJtrA' },
+                { n: 'Free Solo', c: 'UCmBIkirviRhv8pMy8m-tR4w' },
+                { n: 'Pioneros de la República', c: 'UCwJKdHErPjexuQdJvWj9uzw' },
+                { n: 'La Cosa Nostra', c: 'UCv_vFvFjEXgBcvw1QGsjBzA' },
+                { n: 'Nicole Podcast', c: 'UC2FVjIdvd3kT-H_ZYgW6idg' },
+                { n: 'Un Amigo Me Contó', c: 'UCHWsJVomgV9FKLVIvmXBYeQ' },
+                { n: 'Somos Rentable', c: 'UCfLXn7TBKxVajtY2dInmGkQ' },
+                { n: 'Nico Luengos', c: 'UC2UsNVJMSb9FUuZoRYIrzEQ' },
+                { n: 'Arturo Vidal', c: 'UCXzyR2pGwwxnnCKcCkRVLUA' },
+                { n: 'Cómo te lo Explico', c: 'UCPIRMaZ1U_5s0UeXQWfSP0g' },
+                { n: 'Chile Podcast', c: 'UCHNGefBZUsgZXGmI16iVoxg' }
             ]
         },
         {
@@ -116,8 +116,7 @@
         },
         {
             id: 'chile-camaras', name: 'Cámaras de Chile', channels: [
-                { n: 'Providencia', c: 'UCDMqTaUZsY3ElB4xWpO8tFA', m: 'Tobalaba' },
-                { n: 'Costanera Center', c: 'UCDMqTaUZsY3ElB4xWpO8tFA', m: 'Costanera' },
+                { n: 'Ledrium: Santiago', c: 'UCDMqTaUZsY3ElB4xWpO8tFA' },
                 { n: 'Valparaíso', c: 'UCXaQjESu5cdF1CGH1aAA52Q', m: 'Valpara' },
                 { n: 'Viña del Mar', c: 'UCMfVFofrKT5qV71nG-sDBRg', m: 'Viña' },
                 { n: 'Viña y Valparaíso', c: 'UCTYGzZ1OhdaDtNWfo4ItuuQ' },
@@ -133,29 +132,28 @@
             id: 'peliculas', name: 'Películas y TV', channels: [
                 { n: 'Adrenalina Pura', c: 'UCzmWjMOI7_ycJ3JFAXSrM7A' },
                 { n: 'Runtime', c: 'UC9siLvJBvmESA3zNS9Jnxbw' },
-                { n: 'Movie Central en español', c: 'UCQJZ7iNyu1wBhwmkfB9lS5g', r: 60 },
-                { n: 'Cindie', c: 'UCIk43JAOwpgW5c33-QS82nw', r: 60 },
-                { n: 'Romance Channel', c: 'UCcLzwVXQXSFlWYzhnYTaWqw', r: 60 },
-                { n: 'Suspenso Channel', c: 'UCkw_YisZMwl8OZ8ADL1ZazA', r: 60 },
+                { n: 'Movie Central en español', c: 'UCQJZ7iNyu1wBhwmkfB9lS5g' },
+                { n: 'Cindie', c: 'UCIk43JAOwpgW5c33-QS82nw' },
+                { n: 'Romance Channel', c: 'UCcLzwVXQXSFlWYzhnYTaWqw' },
+                { n: 'Suspenso Channel', c: 'UCkw_YisZMwl8OZ8ADL1ZazA' },
                 { n: 'Warner Bros.', c: 'UCgKkNPU2Ib7_TcyAl8M2S-w' },
                 { n: 'Caso Cerrado', c: 'UCGbofRROopWrumVob5w61OA' },
-                { n: 'FilmRise (inglés)', c: 'UC8IHAQMuiJdY6ALuhG7iU8Q', r: 60 }
+                { n: 'FilmRise (inglés)', c: 'UC8IHAQMuiJdY6ALuhG7iU8Q' }
             ]
         },
         {
             id: 'documentales', name: 'Documentales', channels: [
-                { n: 'Nat Geo: Reino Salvaje', c: 'UCKVtMu6QLSEA528Li51ndPQ', m: 'Salvaje|Animal' },
-                { n: 'Nat Geo: Investigación', c: 'UCKVtMu6QLSEA528Li51ndPQ', m: 'Investigaci' },
-                { n: 'DW Documental', c: 'UCQ1GpKa15ulyoQuxz7H4rng', r: 20 },
-                { n: 'Free Documentary Español', c: 'UCvGAXaf8b6NDwCWIAltRFww', r: 20 },
-                { n: 'History Latinoamérica', c: 'UCVvwbez-BNlWvbxtpOx0MGQ', r: 20 },
+                { n: 'Nat Geo en Español', c: 'UCKVtMu6QLSEA528Li51ndPQ' },
+                { n: 'DW Documental', c: 'UCQ1GpKa15ulyoQuxz7H4rng' },
+                { n: 'Free Documentary Español', c: 'UCvGAXaf8b6NDwCWIAltRFww' },
+                { n: 'History Latinoamérica', c: 'UCVvwbez-BNlWvbxtpOx0MGQ' },
                 { n: 'Crimen e Investigación', c: 'UCU9X20mRkgGlnS6orKsX6eg' },
                 { n: 'Investigación Discovery', c: 'UCWOHkX8eiahk92U4vtbWUTw' },
                 { n: 'WatchMojo Español', c: 'UClgevvAYKcfuthTWppKT0IQ' },
                 { n: 'Science Channel (inglés)', c: 'UCvJiYiBUbw4tmpRSZT2r1Hw' },
                 { n: 'Nat Geo Animals (inglés)', c: 'UCDPk9MG2RexnOMGTD-YnSnA' },
-                { n: 'Timeline (inglés)', c: 'UC88lvyJe7aHZmcvzvubDFRg', r: 40 },
-                { n: 'Free Documentary (inglés)', c: 'UCijcd0GR0fkxCAZwkiuWqtQ', r: 40 },
+                { n: 'Timeline (inglés)', c: 'UC88lvyJe7aHZmcvzvubDFRg' },
+                { n: 'Free Documentary (inglés)', c: 'UCijcd0GR0fkxCAZwkiuWqtQ' },
                 { n: 'Segunda Guerra (inglés)', c: 'UCTTqBgYdkmFogITlPDM0M4A' }
             ]
         },
@@ -183,9 +181,8 @@
         },
         {
             id: 'humor', name: 'Humor', channels: [
-                { n: 'La Familia P. Luche', c: 'UCms2rIXwmMvIpDUU69X0PoQ', m: 'Luche' },
-                { n: 'Vecinos', c: 'UCms2rIXwmMvIpDUU69X0PoQ', m: 'Vecinos' },
-                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww', r: 30 },
+                { n: 'Distrito Comedia', c: 'UCms2rIXwmMvIpDUU69X0PoQ' },
+                { n: 'El Sentido del Humor', c: 'UCcu_KeE8jAsExQ1hbSKW6Ww' },
                 { n: 'Rick and Morty', c: 'UCxuhdOCPDRTN0kqNBzSzdcA' },
                 { n: 'Adult Swim', c: 'UChTXQgNabB8pVtj4o11Jqyw' }
             ]
@@ -239,18 +236,15 @@
             id: 'cocina', name: 'Cocina', channels: [
                 { n: 'Hell\'s Kitchen', c: 'UCyZQGi9vZNFQHouRKLndszA' },
                 { n: 'Anthony Bourdain', c: 'UC5jViTVNcsHaaZ-vcqcF06w' },
-                { n: 'Paulina Cocina', c: 'UCpNbMDNc_GXApuxL4aHjSsA', r: 8 },
+                { n: 'Paulina Cocina', c: 'UCpNbMDNc_GXApuxL4aHjSsA' },
                 { n: 'MrT\'s Kitchen', c: 'UC-oW0H0wEuJDuN4XN4en0aA' }
             ]
         },
         {
             id: 'musica', name: 'Música 24/7', channels: [
                 { n: 'Lofi Girl', c: 'UCSJ4gkVC6NrvII8umztf0Ow', m: 'lofi hip ?hop' },
-                { n: 'Lofi Girl Synthwave', c: 'UCSJ4gkVC6NrvII8umztf0Ow', m: 'synthwave' },
                 { n: 'Chillhop', c: 'UCOxqgCwgOqC2lMqC5PYz_Dg' },
-                { n: 'Rock clásico', c: 'UCx3H_0xNy6vB_RUtG-_7Hhw', m: 'Rock Classics' },
-                { n: 'Rock 90s', c: 'UCx3H_0xNy6vB_RUtG-_7Hhw', m: 'Rock 90' },
-                { n: 'Rock 2000s', c: 'UCx3H_0xNy6vB_RUtG-_7Hhw', m: 'Rock 2000' },
+                { n: 'Rock FM', c: 'UCx3H_0xNy6vB_RUtG-_7Hhw', m: 'Rock Classics' },
                 { n: 'Hits 70s y 80s', c: 'UCdi-sBYfs6v76OPfeiiec8w', m: '70s 80s' },
                 { n: 'Cafe Jazz', c: 'UCJhjE7wbdYAae1G25m0tHAA', m: 'jazz' },
                 { n: 'Jazz noir', c: 'UCw-beZQ5Q0eByuueJFjlziA' },

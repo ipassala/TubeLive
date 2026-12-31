@@ -1,28 +1,32 @@
 # TubeLive
 
-Zapping de canales en vivo de YouTube en una TV Samsung, con el control remoto. Es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube).
+Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo si están transmitiendo, sus últimos videos si no. Es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube).
 
 ## Control remoto
 
 | Tecla | Qué hace |
 | --- | --- |
-| CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Salta los que no están transmitiendo |
-| ◀ ▶ | Cambia de lista |
-| OK | Abre la guía: temáticas, canales, buscador, configuración |
+| CH ▲ ▼ o flechas ▲ ▼ | Cambia de canal. Si transmite, se ve el vivo; si no, una fila con sus últimos videos: ◀ ▶ para elegir y OK para ver |
+| ◀ ▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
+| ◀ ▶ y luego ▼ | Botones: pausa, volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, videos del canal y favorito |
+| OK | Abre la guía |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
 | Verde | Busca canales en vivo |
 | Amarillo | Agrega el canal a una lista propia |
 | Azul | Vuelve al canal anterior |
-| Play/Pausa | Pausa; al reanudar vuelve al vivo, o sigue donde quedó si es un video grabado |
+| Play/Pausa | Pausa y sigue donde quedó. En un vivo, **Volver al vivo** alcanza el presente |
 | Volver | Cierra lo que esté abierto, o pregunta si quieres salir |
 
-## Videos y programas de un canal
+## La guía
 
-En la guía, ▶ sobre un canal abre su ficha: lo que tiene en vivo, sus últimos videos, cada uno de sus programas (las listas de reproducción del canal) y las opciones de siempre: favoritos, agregar a otra lista, reordenar o quitar. Al terminar un video sigue el próximo del mismo programa, y Volver regresa a la ficha.
+Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra.
 
-Los videos marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea. La app los salta.
+Al señalar un canal en vivo, la tercera columna lo muestra en una ventana; OK lo agranda sin volver a cargarlo y Volver regresa a lo que se estaba viendo. Si el canal no transmite, ahí están sus últimos videos. Con ▶ desde esa columna se abre la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otra lista, reordenarlo o quitarlo.
 
+Al terminar un video sigue el próximo, y Volver regresa a donde se eligió. Los videos marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
+
+**Subtítulos:** se muestran en español. Si el video solo los trae en otro idioma, YouTube los traduce; en vivo quedan en el idioma original. No todos los videos traen.
 ## Crear una temática
 
 En la guía, **Crear temática** pide un tema, por ejemplo `Deportes - Tenis`, y en unos diez segundos propone canales en vivo y canales con videos. Vienen marcados los mejores; con OK se incluye o se quita cada uno, y con ▶ se ven sus videos antes de decidir.
@@ -64,27 +68,15 @@ Para actualizar, sube el número de `version` en `package.json`, genera el paque
 - **Música y ambiente:** Música 24/7, Música en español, Para relajarse.
 - **Mundo:** Mascotas y animales, Naturaleza y espacio, Ciudades y trenes, Fe.
 
-Están en [app/js/channels.js](app/js/channels.js). Cada canal es una línea con su nombre y su ID de YouTube. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se elige la que tiene más espectadores, o la que calce con el texto `m`.
-
-Los podcasts y otros canales que transmiten poco llevan `r`: si no están en vivo, se ve su último video de al menos `r` minutos, marcado como **Grabado**, y al terminar sigue el anterior. Los que no llevan `r` se saltan mientras no transmiten.
+Están en [app/js/channels.js](app/js/channels.js). Cada línea es un canal de YouTube, con su nombre y su ID. Se guarda el canal y no el video, porque los canales de TV abren una transmisión nueva cada día o por programa. Si un canal tiene varias señales a la vez, se ve la que tiene más espectadores, o la que calce con el texto `m`; las otras quedan en la tercera columna de la guía.
 
 Las temáticas propias y los favoritos se crean desde la TV y quedan guardados en ella.
 
 ## Temas gráficos
 
-En la guía, al final de la columna izquierda está **Configuración**: desde la primera lista basta con subir (▲) para llegar. Las flechas muestran cada tema al instante, OK lo guarda y Volver deja el que había.
-
-| Tema | Cómo es |
-| --- | --- |
-| Original | Petróleo y menta |
-| Cine | Cortina de terciopelo, marquesina con ampolletas y entradas doradas |
-| Neón | Letrero rosado y celeste de noche |
-| Día | Claro y redondeado, para ver con sol |
-| Teletexto | Negro con bloques de colores puros, como en los 80 |
-| Cordillera | Los Andes al atardecer |
+En la guía, al final de la columna izquierda está **Configuración**: desde la primera lista basta con subir (▲) para llegar. Hay dos: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
 
 Los colores y formas están en [app/css/themes.css](app/css/themes.css) y la lista en [app/js/themes.js](app/js/themes.js).
-
 ## Límites conocidos
 
 - **Canal 13 no está.** Su dueño bloquea la reproducción fuera de YouTube en todas sus señales (13, 13C, 13 Pop y 13 Rec). T13, su canal de noticias, sí funciona. Si agregas un canal con ese bloqueo, la app lo avisa.
