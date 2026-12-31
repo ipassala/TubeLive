@@ -15,6 +15,11 @@
         IME_DONE: 65376, IME_CANCEL: 65385
     };
 
+    // Puente con la app Android (android/), que le pasa las teclas a TL.press. En Samsung no existe.
+    var DROID = window.TubeLiveAndroid || null;
+    // Los controles de Android TV no suelen traer CH: ahí ▲ ▼ cambian de canal, salvo al recorrer la barra.
+    var NO_CH = !!DROID;
+
     var MINUTE = 60 * 1000;
     var DAY = 24 * 60 * MINUTE;
     var USABLE = DAY / 2;           // hasta aquí, lo que se sabía de un canal sirve para empezar mientras se confirma
@@ -559,7 +564,7 @@
     // La TV también detuvo el servicio local. En el paquete .wgt se puede volver a iniciar; si la
     // página no tiene permiso, lo hace la de arranque (wgt/index.html).
     function relaunch() {
-        if (location.port !== '8098') return;
+        if (DROID || location.port !== '8098') return; // en Android el servicio vive con la app
         function restart() { if (history.length > 1) history.go(1 - history.length); }
         try {
             window.tizen.application.launchAppControl(new window.tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'),
@@ -619,6 +624,7 @@
         var live = S.want && S.want.live ? S.want : S.rec || S.want ? null : liveOf(entry);
         var t = timesNow();
         S.behind = !!t && t.live && !t.head;
+        S.movable = movable();
         var meta = [];
         if (S.paused) meta.push('<b class="tag">Pausa</b>');
         else if (live) meta.push(S.behind ? '<b class="tag">Diferido</b>' : '<b class="tag on-air">En vivo</b>');
@@ -717,7 +723,7 @@
 
     /*
      * La barra tiene tres partes y las flechas la recorren: la línea de tiempo, los botones y los
-     * videos del canal, donde parte siempre el foco. Los canales se cambian solo con CH.
+     * videos del canal, donde parte siempre el foco. Mientras se recorre, los canales se cambian solo con CH.
      *
      * on: 'line', 'buttons' o 'videos'. key: botón señalado.
      * target: segundo elegido que YouTube aún no alcanza.
@@ -736,8 +742,11 @@
         showOsd(true);
     }
     function barSeen() { return !$('osd').classList.contains('hidden'); }
-    // Dónde está el foco de verdad: mientras no hay videos, en los botones.
-    function zone() { return X.on === 'videos' && !barVideos().length ? 'buttons' : X.on; }
+    // Dónde está el foco de verdad: sin línea de tiempo, en los videos; y mientras no hay, en los botones.
+    function zone() {
+        var on = X.on === 'line' && movable() === false ? 'videos' : X.on;
+        return on === 'videos' && !barVideos().length ? 'buttons' : on;
+    }
     // Vuelve a la barra desde una pantalla abierta con uno de sus botones.
     function backToBar() {
         X.on = 'buttons';
@@ -753,6 +762,13 @@
     // Mientras se cambia de canal, el reproductor todavía habla del anterior.
     function timesNow() { return S.videoId || S.byChannel ? player.times() : null; }
 
+    // Si se puede ir a otro momento del video: null mientras no llega, y false si no hay qué ver o la
+    // transmisión no lo permite.
+    function movable() {
+        var t = timesNow();
+        return t ? t.seekable : $('notice').classList.contains('hidden') ? null : false;
+    }
+
     // Segundo que se muestra: el elegido, mientras el video llega hasta ahí.
     function shownTime(t) {
         if (X.target === null) return t.cur;
@@ -763,9 +779,10 @@
 
     function renderLine() {
         var t = timesNow();
+        if (S.movable !== movable()) return renderOsd(); // cambian los botones y lo que hace Volver
         var el = $('osd-line');
         el.classList.toggle('off', !t);
-        el.classList.toggle('sel', S.mode === 'controls' && X.on === 'line');
+        el.classList.toggle('sel', S.mode === 'controls' && zone() === 'line');
         if (!t) return;
         var at = shownTime(t), behind = t.end - at, moving = X.target !== null;
         var head = t.live && (moving ? behind < 1 : t.head);
@@ -856,8 +873,9 @@
     // cualquiera se llega a las otras dos con una tecla, y ninguna oculta la barra ni cambia de canal.
     function controlsKey(k) {
         var at = zone(), videos = barVideos(), list = controlButtons(), i = buttonAt(list);
-        if (k === KEY.BACK || k === KEY.INFO) return watch();
+        if (k === KEY.INFO) return watch();
         if (k !== KEY.OK) opening = ''; // se arrepintió
+        if (k === KEY.BACK) return stepOut();
         if (k === KEY.UP || k === KEY.DOWN) return focusBar(nextZone(at, k === KEY.UP ? -1 : 1));
         if (k !== KEY.LEFT && k !== KEY.RIGHT && k !== KEY.OK) return watchKey(k);
         X.on = at;
@@ -884,8 +902,15 @@
         }
         showOsd(true);
     }
+    // Volver, con la barra a la vista: primero a la línea de tiempo y desde ahí la oculta. Si no hay
+    // cómo moverse en el tiempo, la oculta de inmediato.
+    function lastStep() { return movable() === false || (S.mode === 'controls' && zone() === 'line'); }
+    function stepOut() {
+        if (lastStep()) return watch();
+        if (S.mode === 'controls') focusBar('line'); else openControls('line');
+    }
     function nextZone(at, step) {
-        var t = timesNow(), line = t && t.seekable && 'line', videos = barVideos().length && 'videos';
+        var line = movable() && 'line', videos = barVideos().length && 'videos';
         if (at === 'videos') return (step < 0 && line) || 'buttons';
         if (at === 'line') return (step < 0 && videos) || 'buttons';
         return (step < 0 ? line || videos : videos || line) || at;
@@ -899,19 +924,21 @@
 
     function barVideos() { return (S.cur && offerOf(S.cur)) || []; }
 
-    // Apenas aparece la barra, queda señalado lo que se está viendo: las flechas parten de ahí.
+    // Apenas aparece la barra, queda señalado lo que se está viendo: las flechas parten de ahí. Sin CH no,
+    // porque al cambiar de canal ▲ ▼ siguen cambiándolo hasta que se entra a la barra con ◀ ▶ u OK.
     function renderVideos() {
-        var videos = barVideos(), n = videos.length, active = S.mode === 'controls', focused = n && zone() === 'videos';
+        var videos = barVideos(), n = videos.length, active = S.mode === 'controls';
+        var focused = n && zone() === 'videos' && (active || !NO_CH);
         if (!active) { V.i = 0; V.pick = S.videoId; }
         videos.forEach(function (v, k) { if (v.id === V.pick) V.i = k; });
         V.i = clamp(V.i, 0, Math.max(0, n - 1));
         if (active && focused) V.pick = videos[V.i].id;
 
         var from = clamp(V.i - 1, 0, Math.max(0, n - 3)), loading = !!S.cur && !videosOf(S.cur), cards = '';
-        var leave = !active && comeBack ? ' <b>Volver</b> a elegir' : ' <b>Volver</b> ocultar';
+        var leave = ' <b>Volver</b> ' + (lastStep() ? 'ocultar' : 'línea de tiempo');
         put('osd-head', loading ? 'Cargando videos…' : n ? livesOf(S.cur).length ? 'En vivo y últimos videos' : 'Últimos videos' : '');
         put('osd-keys', focused ? (videos[V.i].id === S.videoId ? '<b>&#9664; &#9654;</b> videos' : '<b>OK</b> ver') + ' <b>&#9650; &#9660;</b> controles' + leave
-            : !active ? '<b>OK</b> controles' + leave
+            : !active ? (NO_CH ? '<b>&#9650; &#9660;</b> canal <b>&#9664; &#9654;</b> ' + (n ? 'videos' : 'controles') : '<b>OK</b> controles') + leave
                 : zone() === 'line' ? '<b>&#9664; &#9654;</b> mover <b>&#9660;</b> botones' + leave
                     : '<b>OK</b> elegir' + (n ? ' <b>&#9660;</b> videos' : '') + leave);
         videos.slice(from, from + 5).forEach(function (v, k) {
@@ -2022,12 +2049,19 @@
             ['CH &#9650; &#9660;', 'Cambiar de canal. Al terminar un tema sigue el próximo'],
             ['Flechas', 'Mostrar la barra y recorrerla: videos del canal, botones y línea de tiempo'],
             ['OK', 'Mostrar la barra y elegir'],
-            ['Volver', 'Ocultar la barra. Sin ella, abrir el menú y cerrarlo'],
+            ['Volver', 'En la barra, ir a la línea de tiempo y después ocultarla. Sin ella, abrir el menú'],
             ['0 – 9', 'Ir directo a un número de canal del tema'],
             ['<i class="k red"></i>', 'Guardar o quitar de favoritos'],
             ['<i class="k green"></i>', 'Buscar canales en vivo'],
             ['<i class="k yellow"></i>', 'Agregar este canal a un tema'],
             ['<i class="k blue"></i>', 'Volver al canal anterior']
+        ];
+        if (NO_CH) rows = [
+            ['&#9650; &#9660;', 'Cambiar de canal. Al terminar un tema sigue el próximo'],
+            ['&#9664; &#9654; u OK', 'Entrar a la barra del canal'],
+            ['En la barra', 'Las flechas recorren los videos, los botones y la línea de tiempo'],
+            ['Volver', 'En la barra, ir a la línea de tiempo y después ocultarla. Sin ella, abrir el menú'],
+            ['En el menú', 'Elegir tema o canal, buscar, administrar los temas y salir']
         ];
         closeHelp = back || function () { watch(); showOsd(true); };
         $('help').innerHTML = '<div class="card"><h2>Tu control remoto</h2>' + rows.map(function (r) {
@@ -2039,6 +2073,7 @@
     // ------------------------------------------------------------ teclado
 
     function exitApp() {
+        if (DROID) return DROID.exit();
         try { window.tizen.application.getCurrentApplication().exit(); return; } catch (e) { }
         if (history.length > 1) history.go(1 - history.length);
         else toast('Usa el botón Home del control para salir');
@@ -2046,12 +2081,13 @@
 
     function watchKey(k) {
         var seen;
+        if (NO_CH && (k === KEY.UP || k === KEY.DOWN)) return zap(k === KEY.UP ? 1 : -1);
         switch (k) {
             case KEY.CH_UP: return zap(1);
             case KEY.CH_DOWN: return zap(-1);
             case KEY.UP: case KEY.DOWN: case KEY.LEFT: case KEY.RIGHT:
                 // Con la barra a la vista, las flechas ya la recorren. Si no, solo la muestran.
-                seen = barSeen() && barVideos().length;
+                seen = barSeen() && barVideos().length && !NO_CH;
                 openControls();
                 return seen ? controlsKey(k) : undefined;
             case KEY.REWIND: openControls(); X.on = 'line'; return scrub(-1, 30);
@@ -2066,7 +2102,7 @@
             case KEY.PLAY_PAUSE: openControls('buttons'); return player.toggle();
             case KEY.PLAY: return player.play();
             case KEY.PAUSE: case KEY.STOP: openControls('buttons'); return player.pause();
-            case KEY.BACK: return barSeen() && !comeBack ? hideOsd() : (comeBack || openGuide)();
+            case KEY.BACK: return (barSeen() ? stepOut : comeBack || openGuide)();
         }
         if (k >= 48 && k <= 57) dial(k - 48);
     }
@@ -2086,6 +2122,7 @@
             var down = k === KEY.DOWN;
             if (!accept && !cancel && !down) return; // que escriba tranquilo
             ev.preventDefault();
+            if (DROID && accept && !input.value.trim()) return DROID.typing(true); // se había cerrado el teclado
             if (S.mode === 'prompt') {
                 var name = input.value.trim();
                 if (accept && name) P.ok(name);
@@ -2158,6 +2195,7 @@
             S.started = S.videoId;
             S.paused = false;
             S.tries = 0;
+            if (DROID) DROID.awake(true);
             if (S.rate !== 1) player.setRate(S.rate); // un reproductor nuevo parte en 1×
             if (TL.zapStart) { TL.lastZapMs = Date.now() - TL.zapStart; TL.zapStart = 0; }
             hidePoster();
@@ -2167,7 +2205,7 @@
             if (S.mode === 'guide') renderGuide();
             if (fresh) { loadBar(1500); preloadNear(); }
         },
-        paused: function () { S.paused = true; showOsd(false); },
+        paused: function () { S.paused = true; if (DROID) DROID.awake(false); showOsd(false); },
         ended: function () {
             if (!S.cur || !S.videoId) return;
             var token = S.token, finished = S.videoId, video = !!S.rec;
@@ -2185,7 +2223,7 @@
             if (stale(videoId)) return;
             if (code === 153) {
                 hidePoster();
-                return showNotice('YouTube rechazó el reproductor', 'No recibió el origen de la app (error 153). Cierra y vuelve a abrir TubeLive desde TizenBrew.');
+                return showNotice('YouTube rechazó el reproductor', 'No recibió el origen de la app (error 153). Cierra y vuelve a abrir TubeLive.');
             }
             if (!S.videoId) return noSignal();
             // 100: ya no existe. 101 y 150: el dueño no permite verlo en otras apps. Probar otra señal del canal.
@@ -2207,6 +2245,19 @@
     ['ChannelList', 'PreviousChannel', 'Guide', 'Info', 'Caption', 'MediaStop', 'MediaRewind', 'MediaFastForward'].forEach(function (name) {
         try { window.tizen.tvinputdevice.registerKey(name); } catch (e) { }
     });
+
+    if (DROID) {
+        TL.press = function (k, repeat) { onKey({ keyCode: k, repeat: repeat, preventDefault: function () { } }); };
+        TL.sleep = leave;
+        TL.wake = comeHome;
+        document.documentElement.classList.add('droid');
+        // Mientras se escribe, las teclas son del teclado en pantalla, que solo la app puede mostrar.
+        ['focusin', 'focusout'].forEach(function (name) {
+            document.addEventListener(name, function (ev) { if (ev.target.tagName === 'INPUT') DROID.typing(name === 'focusin'); });
+        });
+        $('search-input').setAttribute('enterkeyhint', 'search');
+        $('prompt-input').setAttribute('enterkeyhint', 'done');
+    }
 
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('click', onClick);

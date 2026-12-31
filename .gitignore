@@ -1,5 +1,8 @@
-# Paquete generado por tools/build-wgt.ps1
+# Paquetes generados por tools/build-wgt.ps1 y tools/build-apk.ps1
 dist/
 
 # Configuración local del editor
 .claude/
+
+# La firma del APK no se publica
+*.keystore

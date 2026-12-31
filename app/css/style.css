@@ -228,6 +228,7 @@ input::-webkit-input-placeholder { color: #8fa6a6; }
 .menu .check { width: 1rem; height: 1.9rem; margin: 0 .6rem .4rem 0; border-width: 0 .4rem .4rem 0; }
 .menu-title { padding: 0 2.4rem 3rem; font-size: 4rem; font-weight: 600; line-height: 1.15; }
 .prompt { position: absolute; top: 22rem; left: 50%; width: 104rem; margin-left: -52rem; padding: 5rem; border-radius: 1.4rem; background: #0b2429; }
+.droid .prompt { top: 6rem; } /* el teclado de Android TV ocupa la mitad de abajo */
 .prompt-label { display: block; margin-bottom: 2.4rem; font-size: 4rem; font-weight: 600; }
 .prompt .panel-foot { margin-top: 2.4rem; padding: 0; }
 

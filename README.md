@@ -1,6 +1,6 @@
 # TubeLive
 
-Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo si están transmitiendo, su último video si no. Es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube).
+Zapping de canales de YouTube en la TV, con el control remoto: el vivo si están transmitiendo, su último video si no. En una Samsung es un módulo de [TizenBrew](https://github.com/reisxd/TizenBrew), instalable igual que [TizenTube](https://github.com/reisxd/TizenTube), o una app independiente. En [Android TV](#android-tv) es un APK.
 
 ## Control remoto
 
@@ -9,7 +9,7 @@ Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo 
 | CH ▲ ▼ | Cambia de canal, también con la barra a la vista. Si transmite, se ve el vivo; si no, su último video, ya empezado |
 | Flechas | Muestran la barra del canal y la recorren. No cambian de canal |
 | OK | Muestra la barra y elige lo señalado |
-| Volver | Oculta la barra. Sin ella, abre el menú y lo cierra |
+| Volver | Con la barra a la vista, va a la línea de tiempo y, desde ahí, la oculta. Sin ella, abre el menú y lo cierra |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
 | Verde | Busca canales en vivo |
@@ -20,13 +20,17 @@ Zapping de canales de YouTube en una TV Samsung, con el control remoto: el vivo 
 
 Después del último canal de un tema, CH ▲ sigue con el primero del tema siguiente, en el orden del menú; antes del primero, CH ▼ pasa al último del anterior. Los temas ocultos y los vacíos se saltan.
 
+### En Android TV
+
+Sus controles no suelen traer CH ni teclas de colores, así que ▲ ▼ cambian de canal. ◀ ▶ u OK entran a la barra, y desde ahí las flechas la recorren y ya no cambian de canal, hasta que se cierra con Volver o se oculta sola. Buscar y agregar a un tema están en el menú, y favoritos en la barra.
+
 ## La barra del canal
 
 A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
 
 A la derecha están las transmisiones del canal y sus últimos videos, y ahí parte la selección: ◀ ▶ los recorren y OK pone el señalado. Con ▲ se pasa a la línea de tiempo, donde ◀ ▶ mueven el video de a 10 segundos, y con ▼ a los botones.
 
-La barra se oculta sola a los pocos segundos, y siempre dice qué hacen OK y Volver en ese momento.
+Volver lleva directo a la línea de tiempo, y otra vez Volver oculta la barra. Si la transmisión no deja moverse en el tiempo, la oculta de inmediato. La barra también se oculta sola a los pocos segundos, y siempre dice qué hacen OK y Volver en ese momento.
 
 ### Subtítulos
 
@@ -48,7 +52,7 @@ Se ve su video más reciente desde un punto al azar de su primer tercio, como qu
 
 Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra, y nada cambia de canal hasta pulsar OK.
 
-OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otro tema, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
+OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otro tema, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver, ya sin la barra, regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
 
 Al final de la primera columna están las opciones y **Salir**.
 
@@ -88,6 +92,16 @@ Para que se abra solo al entrar a TizenBrew, elígelo como módulo de inicio aut
 `powershell -ExecutionPolicy Bypass -File tools\build-wgt.ps1` genera `dist\TubeLive.wgt`, una app independiente. El paquete va sin firma: [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) lo firma con tu cuenta Samsung y lo instala con **Install a file…**. TizenBrew Installer no sirve para esto en TVs anteriores a Tizen 7 (2022 o antes), porque envía el paquete sin firmar.
 
 Para actualizar, sube el número de `version` en `package.json`, genera el paquete de nuevo e instálalo encima desde el mismo PC. Con otro certificado la TV obliga a borrar la app, incluidos los temas propios.
+
+## Android TV
+
+`powershell -ExecutionPolicy Bypass -File tools\build-apk.ps1` genera `dist\TubeLive.apk`, para Android 5 o más nuevo. No hace falta Android Studio: el comienzo del script dice qué descargar y dónde dejarlo.
+
+Para instalarlo, copia el APK a un pendrive o envíalo al equipo, y ábrelo ahí con un administrador de archivos. La primera vez Android pide permitir la instalación de apps desconocidas desde ese administrador. Si la app abre pero los videos no parten, actualiza **Android System WebView** en Google Play.
+
+Para actualizar, sube el número de `version` en `package.json`, genera el APK de nuevo e instálalo encima. Tiene que ir con la misma firma, el archivo `tubelive.keystore` que el script crea la primera vez: con otra, Android obliga a borrar la app, incluidos los temas propios. No está en el repositorio.
+
+La app muestra la misma página que en Samsung, así que los cambios en `app/` sirven para las dos.
 
 ## Temas incluidos
 
@@ -137,7 +151,9 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | `app/js/themes.js`, `app/css/themes.css` | Los dos aspectos |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |
+| `android/` | La app Android: pantalla y teclas (`MainActivity.java`), y el servidor de la página junto con el proxy (`LocalServer.java`), que ahí reemplaza a `service/` y `wgt/` |
 | `tools/build-wgt.ps1` | Genera `dist/TubeLive.wgt` |
+| `tools/build-apk.ps1` | Genera `dist/TubeLive.apk` |
 | `tools/dev-server.ps1` | Reemplaza a TizenBrew para probar en el computador |
 
 El código usa solo ES5 para funcionar en las TVs más antiguas que admite TizenBrew (Tizen 3, 2017).
