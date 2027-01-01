@@ -46,6 +46,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private volatile boolean typing;
     private long lastKey;
+    private long waiting; // desde cuándo la página debe la respuesta a una tecla, o 0
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -168,6 +169,7 @@ public final class MainActivity extends Activity {
         web.destroy();
         web = null;
         typing = false;
+        waiting = 0;
     }
 
     private void tell(String code) {
@@ -186,10 +188,14 @@ public final class MainActivity extends Activity {
         boolean repeat = event.getRepeatCount() > 0;
         long now = SystemClock.uptimeMillis();
         if (repeat && (key == BACK || now - lastKey < REPEAT_MS)) return true;
-        lastKey = now;
+        // Si la página no da abasto, las repeticiones se saltan: en cola, seguiría andando después de soltar.
+        if (repeat && waiting > 0 && now - waiting < 1500) return true;
+        lastKey = waiting = now;
         web.evaluateJavascript("window.TL&&TL.press?(TL.press(" + key + "," + repeat + "),1):0", new ValueCallback<String>() {
-            // La página todavía no carga: Volver sale, como en cualquier app.
-            @Override public void onReceiveValue(String done) { if (key == BACK && !"1".equals(done)) finish(); }
+            @Override public void onReceiveValue(String done) {
+                waiting = 0;
+                if (key == BACK && !"1".equals(done)) finish(); // la página todavía no carga: sale, como en cualquier app
+            }
         });
         return true;
     }

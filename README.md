@@ -26,7 +26,7 @@ Sus controles no suelen traer CH ni teclas de colores, así que ▲ ▼ cambian 
 
 ## La barra del canal
 
-A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
+A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, calidad, apagar pantalla y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
 
 A la derecha están las transmisiones del canal y sus últimos videos, y ahí parte la selección: ◀ ▶ los recorren y OK pone el señalado. Con ▲ se pasa a la línea de tiempo, donde ◀ ▶ mueven el video de a 10 segundos, y con ▼ a los botones.
 
@@ -37,6 +37,16 @@ Volver lleva directo a la línea de tiempo, y otra vez Volver oculta la barra. S
 El botón **Subtítulos** abre la lista de idiomas, y el elegido queda para los demás videos. Los marcados **Del video** los escribió alguien; **Automáticos** es la transcripción de YouTube. En cualquier otro idioma YouTube los traduce, pero limita cuántas traducciones entrega: si se piden muchas seguidas, por un rato no aparecen.
 
 En vivo YouTube no traduce: solo están en el idioma del canal, si los ofrece.
+
+### Calidad
+
+El botón **Calidad** dice la que se está viendo y abre la lista de las que trae el video. La elegida es un máximo y queda para los demás videos: si la conexión no alcanza, YouTube la baja por un rato. Con **Automática** decide siempre YouTube. El cambio recarga el video en el mismo punto, en alrededor de un segundo.
+
+YouTube no deja pedir una calidad directamente: la elige según el tamaño del reproductor. La app lo achica o agranda y lo estira hasta llenar la pantalla. Por eso menos de 480p no se puede pedir. En Android TV la lista llega a 1080p.
+
+### Apagar pantalla
+
+Deja la pantalla en negro y el sonido sigue, para escuchar música o radio. Cualquier botón la enciende, y ese primer botón no hace nada más. La app no puede apagar el panel: en una pantalla OLED el negro equivale a apagarla, y en las demás la luz de fondo sigue encendida. Para apagarla también, las TVs Samsung traen una opción propia entre los ajustes de accesibilidad ([cómo se usa](https://www.samsung.com/uk/support/skp/faq/1067767)).
 
 ## Los vivos
 
@@ -117,7 +127,9 @@ Los temas propios, los cambios a los incluidos y los favoritos se hacen desde la
 
 ## Aspecto
 
-**Configuración** está al final de la primera columna del menú: subiendo (▲) desde el primer tema se llega antes. Hay dos aspectos: **Original**, petróleo y menta, y **Claro**, para ver con luz de día. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
+**Configuración** está al final de la primera columna del menú: subiendo (▲) desde el primer tema se llega antes. Hay tres aspectos: **Original**, petróleo y menta; **Claro**, para ver con luz de día; y **Claro translúcido**, igual al anterior pero con la barra del canal semitransparente. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
+
+Más abajo (▼) está **Claro de día y oscuro de noche**, que cambia el aspecto solo, según la hora de la TV. Al activarlo aparecen las horas en que parte cada uno, de fábrica 7:00 y 20:00. Con el cambio activado, elegir un aspecto claro lo deja para el día, y elegir el oscuro, para la noche.
 
 Los colores y formas están en [app/css/themes.css](app/css/themes.css) y la lista en [app/js/themes.js](app/js/themes.js).
 
@@ -143,12 +155,12 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | --- | --- |
 | `package.json` | Describe el módulo para TizenBrew y las teclas que usa |
 | `app/js/app.js` | Zapping, teclas y pantallas |
-| `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio, y los subtítulos |
+| `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio, los subtítulos y la calidad |
 | `app/js/icons.js` | Íconos de los botones |
 | `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
 | `app/js/discover.js` | Propone canales para un tema |
-| `app/js/store.js` | Favoritos, temas propios, cambios a los incluidos, su orden, el idioma de los subtítulos y el aspecto |
-| `app/js/themes.js`, `app/css/themes.css` | Los dos aspectos |
+| `app/js/store.js` | Favoritos, temas propios, cambios a los incluidos, su orden, el idioma de los subtítulos, la calidad y el aspecto |
+| `app/js/themes.js`, `app/css/themes.css` | Los aspectos y su cambio según la hora |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |
 | `android/` | La app Android: pantalla y teclas (`MainActivity.java`), y el servidor de la página junto con el proxy (`LocalServer.java`), que ahí reemplaza a `service/` y `wgt/` |

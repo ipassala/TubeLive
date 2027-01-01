@@ -35,7 +35,7 @@
     var wantPause = false;  // la pausa la pidió el usuario
     var pausedAt = 0;
     var kick = null;
-    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop, captions: noop, edge: noop };
+    var on = { playing: noop, ended: noop, error: noop, muted: noop, paused: noop, captions: noop, quality: noop, edge: noop };
 
     function noop() { }
 
@@ -63,6 +63,7 @@
             },
             onError: function (e) { clearTimeout(kick); on.error(e.data, currentId()); },
             onApiChange: function () { applyCaptions(true); on.captions(); },
+            onPlaybackQualityChange: function () { on.quality(); },
             // El navegador no dejó partir con sonido: se parte en silencio y se activa con la próxima tecla.
             onAutoplayBlocked: function () {
                 autoMuted = true;
@@ -132,7 +133,7 @@
     // eso solo se apura cuando está cargando.
     function watchdog() {
         var now = Date.now();
-        if (!asked || wantPause || document.hidden) { pulse.at = now; return; }
+        if (!apiReady || !asked || wantPause || document.hidden) { pulse.at = now; return; }
         var pos = -1, state = 3;
         if (ready) { try { pos = player.getCurrentTime(); state = player.getPlayerState(); } catch (e) { } }
         if (state === 0 || (pos !== pulse.pos && ready)) {
@@ -154,7 +155,7 @@
     function rebuild(cmd) {
         ready = false;
         cc.done = '';
-        cc.waiting = false;
+        cc.waiting = '';
         mode = cmd.channel ? 'channel' : 'video';
         if (player) { try { player.destroy(); } catch (e) { } player = null; }
 
@@ -187,6 +188,7 @@
         lag = margin;
         pulse = { at: Date.now(), pos: -1, tries: 0, started: false };
         clearInterval(placing);
+        clearTimeout(reloading);
         if (!apiReady) { pending = cmd; return; }
         if (cmd.stop) {
             if (!player) return rebuild({}); // queda listo para el primer video que se elija
@@ -234,13 +236,53 @@
         } catch (e) { return null; }
     }
 
+    // ------------------------------------------------------------- calidad
+
+    /*
+     * YouTube ya no obedece a setPlaybackQuality: decide según el tamaño del reproductor y la conexión. Para
+     * poner un máximo se arma del tamaño que lleva a esa calidad, y se estira hasta llenar la pantalla. Son
+     * alturas en píxeles de la página, medidas en pantallas de densidad 1 (Samsung) y 2 (Android TV). Más
+     * chico que 270 no baja de 480p.
+     */
+    var HEIGHTS = { large: 270, hd720: 600, hd1080: 1080, hd1440: 1440, hd2160: 2160 };
+    var cap = '';           // máximo elegido, o vacío si decide YouTube
+
+    function fit() {
+        var style = document.getElementById('stage').style, zoom = cap ? window.innerHeight / HEIGHTS[cap] : 0;
+        style.width = zoom ? window.innerWidth / zoom + 'px' : '';
+        style.height = zoom ? HEIGHTS[cap] + 'px' : '';
+        style.transform = zoom ? 'scale(' + zoom + ')' : '';
+    }
+    window.addEventListener('resize', fit);
+
+    // Lo que ya se descargó, hasta un minuto, seguiría igual: se carga de nuevo en el mismo punto. El
+    // reproductor demora un instante en saber su tamaño nuevo; si igual partió con el de antes, otra vez.
+    var reloading = null;
+    function reload(again) {
+        clearTimeout(reloading);
+        if (!ready || !asked || mode !== 'video') return;
+        var t = times(), id = asked;
+        if (!again) reloading = setTimeout(function () {
+            if (id === asked && ready && cap && HEIGHTS[player.getPlaybackQuality()] > HEIGHTS[cap]) reload(true);
+        }, 2500);
+        clearInterval(placing);
+        wantPause = false;
+        pausedAt = 0;
+        stalled = 0;
+        cc.done = '';
+        sought = Date.now();
+        pulse = { at: Date.now(), pos: -1, tries: 0, started: false };
+        player.loadVideoById({ videoId: asked, startSeconds: !t || !t.seekable ? undefined : t.head ? t.end : t.cur });
+    }
+
     // ---------------------------------------------------------- subtítulos
 
     // El módulo de subtítulos de YouTube a veces se carga aparte. Avisa con onApiChange cuando está,
     // y también con cada video nuevo.
-    // want: idioma elegido, o vacío. done: para qué video e idioma ya se pidieron.
+    // want: idioma elegido, o vacío. done: para qué video e idioma ya se pidieron. waiting: en qué video
+    // se pidió el módulo; los que no traen subtítulos no responden, y con el siguiente se pide de nuevo.
     // ask: se quiere saber qué hay, aunque no se muestren.
-    var cc = { want: '', done: '', waiting: false, ask: false };
+    var cc = { want: '', done: '', waiting: '', ask: false };
     // Idiomas en que YouTube transcribe lo que se habla, de menos a más probable.
     var SPOKEN = ['th', 'he', 'iw', 'pl', 'uk', 'vi', 'id', 'tr', 'nl', 'ar', 'hi', 'ru', 'ko', 'ja', 'it', 'de', 'fr', 'pt', 'es', 'en'];
 
@@ -261,10 +303,10 @@
         if (!ready || mode !== 'video') return;
         try {
             if ((player.getOptions() || []).indexOf('captions') < 0) {
-                if ((cc.want || cc.ask) && !cc.waiting) { cc.waiting = true; player.loadModule('captions'); }
+                if ((cc.want || cc.ask) && (chosen || cc.waiting !== asked)) { cc.waiting = asked; player.loadModule('captions'); }
                 return;
             }
-            cc.waiting = false;
+            cc.waiting = '';
             var written = (option('tracklist') || []).map(function (t) { return t.languageCode; });
             var key = [currentId(), cc.want].concat(written).join();
             if (key === cc.done) return;
@@ -381,6 +423,24 @@
             cc.ask = true;
             if (ready && mode === 'video' && (player.getOptions() || []).indexOf('captions') < 0) applyCaptions(false);
             return captionsInfo();
+        },
+        // level: 'large', 'hd720', 'hd1080'… o vacío para que decida YouTube.
+        setQuality: function (level) {
+            level = HEIGHTS[level] ? level : '';
+            if (level === cap) return;
+            cap = level;
+            fit();
+            clearTimeout(reloading);
+            reloading = setTimeout(reload, 150);
+        },
+        // now: la que se está viendo. levels: las que trae el video y se pueden pedir, de mayor a menor.
+        quality: function () {
+            var now = '', levels = [];
+            try {
+                now = player.getPlaybackQuality();
+                levels = player.getAvailableQualityLevels();
+            } catch (e) { }
+            return { now: now === 'unknown' ? '' : now || '', levels: (levels || []).filter(function (q) { return HEIGHTS[q]; }) };
         },
         stop: function () { clearTimeout(kick); run({ stop: true }); },
         toggle: function () {

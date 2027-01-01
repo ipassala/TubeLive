@@ -1,5 +1,5 @@
 /*
- * Temas. El original vive en style.css; aquí solo está lo que cambia en los demás.
+ * Aspectos. El original vive en style.css; aquí solo está lo que cambia en los demás.
  * La clase t-<tema> va en cada pantalla (.skin), no en <body>: así Configuración puede
  * mostrar varios temas a la vez. Por eso lo que hay dentro de la barra del canal se
  * escribe siempre como ".osd.t-<tema> …".
@@ -66,3 +66,15 @@
 .osd.t-dia .tag { background: #10203f; color: #fff; border-radius: 2rem; }
 .osd.t-dia .tag.on-air { background: #d81f30; }
 .osd.t-dia .logo { background-color: #b9cbf2; color: #10203f; }
+
+/* =================== Cristal: el mismo Claro (lleva también t-dia), con la barra semitransparente */
+/* Detrás puede haber cualquier imagen, así que los textos van más oscuros que en Claro. Sin desenfoque:
+   sobre un video le pesa demasiado a la TV. */
+.osd.t-cristal { background: rgba(255, 255, 255, .66); box-shadow: none; }
+.osd.t-cristal .osd-head, .osd.t-cristal .osd-meta, .osd.t-cristal .vcard > span { color: #1d2b4a; }
+.osd.t-cristal .osd-title { color: #10203f; }
+.osd.t-cristal .osd-num { color: #1a43c4; }
+.osd.t-cristal .osd-meta i { background: #1d2b4a; }
+.osd.t-cristal .line { background: rgba(16, 32, 63, .28); }
+.osd.t-cristal .btn, .osd.t-cristal .osd-keys b { background: rgba(255, 255, 255, .62); }
+.osd.t-cristal .btn .hole { stroke: #e6ebf5; }

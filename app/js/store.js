@@ -26,7 +26,8 @@
     data.order = data.order || [];      // orden de los temas, si lo cambió
     data.edits = data.edits || {};      // temas incluidos que cambió: id -> {name, channels}
 
-    function save() { return write(KEY, data); }
+    var together = null;                // todos los temas ya ordenados, hasta el próximo cambio
+    function save() { together = null; return write(KEY, data); }
 
     function same(a, b) {
         return a.c === b.c && (a.m || '') === (b.m || '') && (a.v || '') === (b.v || '');
@@ -94,7 +95,8 @@
 
     // Todos los temas en un solo orden, sin distinguir quién los hizo. Los que agregue una versión
     // nueva quedan junto a su vecino de siempre.
-    function allLists() {
+    function allLists() { return together || (together = gather()); }
+    function gather() {
         var ids = TL.PRESETS.map(function (l) { return l.id; });
         var sorted = data.order.filter(function (id) { return ids.indexOf(id) >= 0 || find(data.lists, id); });
         ids.forEach(function (id, i) {
@@ -213,8 +215,23 @@
             save();
         },
 
+        // Calidad máxima del video, o vacío si la elige YouTube.
+        quality: function () { return data.quality || ''; },
+        setQuality: function (level) { data.quality = level; save(); },
+
         theme: function () { return data.theme || ''; },
         setTheme: function (id) { data.theme = id; save(); },
+        // Cambio de aspecto según la hora: on, a qué hora parte cada uno (day, night) y cuáles son (light, dark).
+        auto: function () {
+            var a = data.auto || {};
+            return { on: !!a.on, day: a.day || 7, night: a.night || 20, light: a.light || 'dia', dark: a.dark || 'original' };
+        },
+        setAuto: function (change) {
+            var a = TL.store.auto();
+            Object.keys(change).forEach(function (k) { a[k] = change[k]; });
+            data.auto = a;
+            save();
+        },
 
         loadCache: function () { return read(CACHE_KEY, {}); },
         saveCache: function (cache) { return write(CACHE_KEY, cache); },
