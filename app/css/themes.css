@@ -37,7 +37,10 @@
 .t-dia .tag { background: #10203f; color: #fff; border-radius: 2rem; }
 .t-dia .tag.on-air { background: #d81f30; }
 .t-dia input { background: #fff; border-color: #a9bbe0; border-radius: 4.2rem; padding: 0 3.6rem; color: #10203f; }
-.t-dia input:focus { border-color: #1f4fe0; }
+.t-dia input:focus, .droid .t-dia.ideas input, .droid .t-dia.prompt input { border-color: #1f4fe0; }
+.t-dia .key { background-color: #fff; border-radius: 2.4rem; }
+.t-dia.prompt .key { background-color: #e3ebfa; }
+.t-dia .key.sel { background-color: #1f4fe0; color: #fff; }
 .t-dia input::-webkit-input-placeholder { color: #4d5e80; }
 
 .osd.t-dia {

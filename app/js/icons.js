@@ -1,5 +1,5 @@
 /*
- * Íconos de los botones de la barra, dibujados sobre 24 × 24 con el color del texto.
+ * Íconos de los botones y de los menús, dibujados sobre 24 × 24 con el color del texto.
  * La clase "f" marca lo que va relleno; lo demás es solo trazo.
  */
 (function () {
@@ -21,6 +21,8 @@
         move: '<path d="M12 3.5v17M7.5 8L12 3.5 16.5 8M7.5 16l4.5 4.5 4.5-4.5"/>',
         eye: '<path d="M2.5 12c2.3-4.3 5.6-6.5 9.5-6.5s7.2 2.2 9.5 6.5c-2.3 4.3-5.6 6.5-9.5 6.5S4.8 16.3 2.5 12z"/><circle class="f" cx="12" cy="12" r="2.8"/>',
         eyeOff: '<path d="M9.5 5.8A9.6 9.6 0 0 1 12 5.5c3.9 0 7.2 2.2 9.5 6.5a15.5 15.5 0 0 1-2.8 3.7M6 7.7A15 15 0 0 0 2.5 12c2.3 4.3 5.6 6.5 9.5 6.5a9.8 9.8 0 0 0 4.5-1.1M4 3.5l16 17"/>',
+        search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4l5.6 5.6"/>',
+        toTopic: '<path d="M3.5 6h14M3.5 11.5h14M3.5 17h7M17.5 14v7.5M13.7 17.8h7.6"/>',
         add: '<path d="M12 4.5v15M4.5 12h15"/>',
         idea: '<path d="M9 17.5h6M10 20.5h4M8.8 14.5C7 13.3 6 11.5 6 9.5a6 6 0 0 1 12 0c0 2-1 3.8-2.8 5z"/>',
         pencil: '<path d="M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5"/>',

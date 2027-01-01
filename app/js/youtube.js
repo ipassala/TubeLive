@@ -1,6 +1,6 @@
 /*
  * Consultas a YouTube a través del servicio local: qué está transmitiendo un canal
- * y búsqueda de transmisiones en vivo.
+ * y búsqueda de videos, transmisiones y canales.
  */
 (function () {
     'use strict';
@@ -13,6 +13,7 @@
     var ONLY_LIVE = 'EgJAAQ==';                   // filtros de la búsqueda: en directo,
     var ONLY_CHANNELS = 'EgIQAg==';               // canales,
     var ONLY_VIDEOS = 'EgYIBBABGAI=';             // y videos de más de 20 minutos de este mes
+    var KINDS = { videos: 'EgIQAQ==', channels: ONLY_CHANNELS, live: ONLY_LIVE }; // los de explore()
 
     /*
      * Lo que se usa de una pestaña de canal. Sin esto YouTube manda cerca de 800 KB, y en la TV
@@ -24,6 +25,13 @@
         'lockupViewModel(contentId,contentImage,metadata.lockupMetadataViewModel(title,metadata)),' +
         'videoRenderer(videoId,title,thumbnailOverlays,badges,ownerText,longBylineText,viewCountText))),' +
         'metadata.channelMetadataRenderer(title,avatar)';
+    // Y de una búsqueda, que así pesa ocho veces menos. Lo segundo es para las páginas que siguen.
+    var HITS = 'itemSectionRenderer.contents(' +
+        'videoRenderer(videoId,title,lengthText,publishedTimeText,viewCountText,ownerText,longBylineText,thumbnailOverlays,badges),' +
+        'channelRenderer(channelId,title,thumbnail,subscriberCountText,videoCountText)),' +
+        'continuationItemRenderer.continuationEndpoint.continuationCommand.token';
+    var RESULTS = 'contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents(' + HITS + '),' +
+        'onResponseReceivedCommands.appendContinuationItemsAction.continuationItems(' + HITS + ')';
 
     // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
     var STARTUP = 10000;
@@ -289,27 +297,110 @@
         });
     }
 
-    // Acepta texto libre, un @handle, un enlace de canal o un ID de canal.
+    // Si el texto es un @usuario, un enlace o un ID de canal, averigua cuál: cb(err, channelId), vacío si
+    // no existe. Si no lo es, devuelve false.
+    function named(text, cb) {
+        var id = /(UC[\w-]{22})/.exec(text);
+        var handle = /(?:^|youtube\.com\/)(@[\w.\-]+)/i.exec(text);
+        if (id) cb(null, id[1]);
+        else if (handle) call('navigation/resolve_url', { url: 'https://www.youtube.com/' + handle[1] }, function (err, data) {
+            if (err && err !== 'http 404') return cb(err);
+            cb(null, (find(data, 'browseEndpoint', [])[0] || {}).browseId || '');
+        });
+        return !!(id || handle);
+    }
+
+    // Lo que se está transmitiendo sobre algo. Acepta también un canal, como lo entiende named().
     function search(query, cb) {
         var q = query.trim();
-        var id = /(UC[\w-]{22})/.exec(q);
-        var handle = /(?:^|youtube\.com\/)(@[\w.\-]+)/i.exec(q);
-        if (id) return searchChannel(id[1], cb);
-        if (handle) {
-            return call('navigation/resolve_url', { url: 'https://www.youtube.com/' + handle[1] }, function (err, data) {
-                if (err === 'http 404') return cb(null, []);
-                if (err) return cb(err);
-                var ep = find(data, 'browseEndpoint', [])[0];
-                if (!ep || !ep.browseId) return cb(null, []);
-                searchChannel(ep.browseId, cb);
-            });
-        }
+        if (named(q, function (err, id) {
+            if (err) return cb(err);
+            if (id) searchChannel(id, cb); else cb(null, []);
+        })) return;
         call('search', { query: q, params: ONLY_LIVE }, function (err, data) {
             if (err) return cb(err);
             cb(null, find(data, 'videoRenderer', []).map(fromVideoRenderer).filter(function (l) {
                 return l && l.channelId;
             }));
         });
+    }
+
+    /*
+     * Una búsqueda como la de YouTube, en el orden que él da. kind: all | videos | channels | live.
+     * cb(err, rows, more). En rows hay canales { channelId, channel, avatar, about } y videos, que se
+     * distinguen por su id. Con more, nextPage() trae los que siguen.
+     */
+    function explore(query, kind, cb) {
+        var q = query.trim();
+        if (named(q, function (err, id) {
+            if (err) return cb(err);
+            if (!id) return results({ query: q.replace(/^.*@/, ''), params: KINDS[kind] }, cb); // no era de nadie
+            channel(id, function (err, info) {
+                if (err && err !== 'http 404' && err !== 'http 400') return cb(err);
+                if (err || !info.name) return cb(null, [], '');
+                var lives = info.lives.map(function (l) {
+                    return { id: l.id, title: l.title, viewers: l.viewers, live: true, channel: info.name, channelId: id };
+                });
+                cb(null, [{ channelId: id, channel: info.name, avatar: info.avatar, about: lives.length ? 'En vivo ahora' : '' }]
+                    .concat(kind === 'channels' ? [] : lives), '');
+            });
+        })) return;
+        results({ query: q, params: KINDS[kind] }, cb);
+    }
+    function nextPage(more, cb) { results({ continuation: more }, cb); }
+    function results(payload, cb) {
+        if (RESULTS) payload.context = { fields: RESULTS };
+        call('search', payload, function (err, data) {
+            if (err === 'http 400' && RESULTS) { // YouTube cambió algún nombre: pedirla completa
+                RESULTS = '';
+                delete payload.context;
+                return results(payload, cb);
+            }
+            if (err) return cb(err);
+            var rows = [], seen = {};
+            find(data, 'itemSectionRenderer', []).forEach(function (section) {
+                (section.contents || []).forEach(function (item) {
+                    var row = item.channelRenderer ? fromChannelRenderer(item.channelRenderer) : item.videoRenderer && fromHit(item.videoRenderer);
+                    if (!row || !row.channelId || seen[row.id || row.channelId]) return;
+                    seen[row.id || row.channelId] = true;
+                    rows.push(row);
+                });
+            });
+            cb(null, rows, (find(data, 'continuationCommand', [])[0] || {}).token || '');
+        });
+    }
+    function fromChannelRenderer(c) {
+        var image = ((c.thumbnail || {}).thumbnails || [])[0];
+        return {
+            channelId: c.channelId, channel: textOf(c.title), avatar: image ? image.url.replace(/^\/\//, 'https://') : '',
+            about: [textOf(c.subscriberCountText), textOf(c.videoCountText)].filter(Boolean).join(' · ')
+        };
+    }
+    function fromHit(v) {
+        var live = fromVideoRenderer(v), time = textOf(v.lengthText), owner;
+        if (live) { live.live = true; return live; }
+        if (!v.videoId || !time) return null; // todavía no se estrena
+        owner = ((v.ownerText || v.longBylineText || {}).runs || [])[0] || {};
+        return {
+            id: v.videoId, title: textOf(v.title), minutes: Math.max(1, parseMinutes(time)),
+            when: (/hace .+/i.exec(textOf(v.publishedTimeText)) || [''])[0], views: parseViewers(textOf(v.viewCountText)),
+            channel: owner.text || '', channelId: ((owner.navigationEndpoint || {}).browseEndpoint || {}).browseId || ''
+        };
+    }
+
+    // Cómo podría seguir lo que se está escribiendo: cb([textos]). YouTube lo entrega como un script, así
+    // que no pasa por el servicio local. Solo responde a lo último que se preguntó.
+    var hinting = null;
+    TL.hints = function (data) {
+        if (hinting && data && plain(data[0]) === plain(hinting.text)) hinting.cb((data[1] || []).map(function (r) { return r[0]; }));
+    };
+    function suggest(text, cb) {
+        var tag = document.createElement('script');
+        hinting = { text: text, cb: cb };
+        tag.onload = tag.onerror = function () { document.head.removeChild(tag); };
+        tag.src = 'https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&ds=yt&hl=es&gl=cl&ie=utf-8&oe=utf-8&jsonp=TL.hints&q=' +
+            encodeURIComponent(text);
+        document.head.appendChild(tag);
     }
 
     function searchChannel(channelId, cb) {
@@ -380,6 +471,9 @@
         programs: programs,
         programVideos: programVideos,
         search: search,
+        explore: explore,
+        nextPage: nextPage,
+        suggest: suggest,
         searchChannels: searchChannels,
         searchVideos: searchVideos,
         embeddable: embeddable,

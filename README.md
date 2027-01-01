@@ -12,25 +12,31 @@ Zapping de canales de YouTube en la TV, con el control remoto: el vivo si están
 | Volver | Con la barra a la vista, va a la línea de tiempo y, desde ahí, la oculta. Sin ella, abre el menú y lo cierra |
 | 0 – 9 | Va directo a un número de canal |
 | Rojo | Guarda o quita de favoritos |
-| Verde | Busca canales en vivo |
+| Verde | Busca videos y canales |
 | Amarillo | Agrega el canal a un tema |
 | Azul | Vuelve al canal anterior |
 | Play/Pausa | Pausa y sigue donde quedó. En un vivo, **Volver al vivo** alcanza el presente |
 | ◀◀ ▶▶ | Retrocede o avanza 10 segundos, más rápido si se mantiene. También en vivo, si el canal lo permite |
 
-Después del último canal de un tema, CH ▲ sigue con el primero del tema siguiente, en el orden del menú; antes del primero, CH ▼ pasa al último del anterior. Los temas ocultos y los vacíos se saltan.
+El zapping se queda siempre en el mismo tema: después del último canal, CH ▲ vuelve al primero, y desde el primero, CH ▼ va al último. Para pasar a otro tema se elige en el menú.
 
 ### En Android TV
 
-Sus controles no suelen traer CH ni teclas de colores, así que ▲ ▼ cambian de canal. ◀ ▶ u OK entran a la barra, y desde ahí las flechas la recorren y ya no cambian de canal, hasta que se cierra con Volver o se oculta sola. Buscar y agregar a un tema están en el menú, y favoritos en la barra.
+Sus controles no suelen traer CH ni teclas de colores, así que ▲ ▼ cambian de canal. ◀ ▶ u OK entran a la barra, y desde ahí las flechas la recorren y ya no cambian de canal, hasta que se cierra con Volver o se oculta sola. Buscar está en el menú, y favoritos y agregar a un tema, en la barra.
+
+Para escribir, la app muestra su propio teclado, que se recorre con las flechas: el de Android TV no siempre aparece sobre una página web. **Tilde** se pulsa después de la vocal. Si hay un teclado conectado al equipo, también sirve.
 
 ## La barra del canal
 
-A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, calidad, apagar pantalla y favorito. Cada uno es un ícono y dice su nombre al señalarlo.
+A la izquierda está lo que se ve, con su línea de tiempo y los botones: menú, pausa, ver o volver al vivo, desde el inicio, siguiente, subtítulos, velocidad, calidad, apagar pantalla, favorito y agregar a tema. Cada uno es un ícono y dice su nombre al señalarlo.
 
 A la derecha están las transmisiones del canal y sus últimos videos, y ahí parte la selección: ◀ ▶ los recorren y OK pone el señalado. Con ▲ se pasa a la línea de tiempo, donde ◀ ▶ mueven el video de a 10 segundos, y con ▼ a los botones.
 
 Volver lleva directo a la línea de tiempo, y otra vez Volver oculta la barra. Si la transmisión no deja moverse en el tiempo, la oculta de inmediato. La barra también se oculta sola a los pocos segundos, y siempre dice qué hacen OK y Volver en ese momento.
+
+### Agregar a tema
+
+Guarda el canal del video en el tema que elijas, o en uno nuevo. Sirve con cualquier video, también con los que salen de una búsqueda. Los temas que ya tienen ese canal dicen **Ya está**.
 
 ### Subtítulos
 
@@ -60,11 +66,19 @@ Se ve su video más reciente desde un punto al azar de su primer tercio, como qu
 
 ## El menú
 
-Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres columnas: temas, canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra, y nada cambia de canal hasta pulsar OK.
+Se abre con Volver, sobre el video, que sigue reproduciéndose. Tiene tres columnas: **Buscar** con los temas, los canales y lo que ofrece el canal señalado. ◀ ▶ pasan de una a otra, y nada cambia de canal hasta pulsar OK.
 
 OK en un canal lo sintoniza. Con ▶ se llega a sus transmisiones y videos, para elegir uno, y con ▶ otra vez a la ficha del canal: sus programas (las listas de reproducción de YouTube) y las opciones de agregarlo a otro tema, reordenarlo o quitarlo. Un video elegido a mano parte desde el comienzo, o desde donde lo dejaste, y Volver, ya sin la barra, regresa a donde se eligió. Los marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea.
 
 Al final de la primera columna están las opciones y **Salir**.
+
+## Buscar
+
+Es la primera opción del menú, y busca en todo YouTube. Mientras se escribe propone cómo seguir, y sin nada escrito muestra lo último que buscaste. Los resultados vienen en el orden de YouTube, y arriba se elige entre **Todo**, **Videos**, **Canales** y **En vivo**. También acepta un @usuario o el enlace de un canal.
+
+OK en un video lo pone, y Volver, ya sin la barra, regresa a los resultados. OK en un canal abre su ficha, con sus videos, sus programas y la opción de agregarlo a un tema; desde un video se llega a ella con ▶. Los videos marcados **Solo en YouTube** no se pueden ver aquí porque su dueño lo bloquea, algo común en la música.
+
+**Agregar canales**, dentro de cada tema, usa el mismo buscador, con canales y transmisiones en vivo: OK agrega o quita el señalado.
 
 ## Temas
 
@@ -127,7 +141,7 @@ Los temas propios, los cambios a los incluidos y los favoritos se hacen desde la
 
 ## Aspecto
 
-**Configuración** está al final de la primera columna del menú: subiendo (▲) desde el primer tema se llega antes. Hay tres aspectos: **Original**, petróleo y menta; **Claro**, para ver con luz de día; y **Claro translúcido**, igual al anterior pero con la barra del canal semitransparente. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
+**Configuración** está al final de la primera columna del menú: subiendo (▲) desde **Buscar** se llega antes. Hay tres aspectos: **Original**, petróleo y menta; **Claro**, para ver con luz de día; y **Claro translúcido**, igual al anterior pero con la barra del canal semitransparente. ◀ ▶ los muestran al instante, OK guarda el elegido y Volver deja el que había.
 
 Más abajo (▼) está **Claro de día y oscuro de noche**, que cambia el aspecto solo, según la hora de la TV. Al activarlo aparecen las horas en que parte cada uno, de fábrica 7:00 y 20:00. Con el cambio activado, elegir un aspecto claro lo deja para el día, y elegir el oscuro, para la noche.
 
@@ -154,12 +168,12 @@ Abre <http://127.0.0.1:8123/app/index.html>. RePág y AvPág hacen de CH ▲ ▼
 | Archivo | Función |
 | --- | --- |
 | `package.json` | Describe el módulo para TizenBrew y las teclas que usa |
-| `app/js/app.js` | Zapping, teclas y pantallas |
+| `app/js/app.js` | Zapping, teclas, pantallas y el teclado de Android TV |
 | `app/js/player.js` | Un solo reproductor de YouTube que se reutiliza en cada cambio, los subtítulos y la calidad |
-| `app/js/icons.js` | Íconos de los botones |
-| `app/js/youtube.js` | Averigua qué transmite cada canal y busca en vivos |
+| `app/js/icons.js` | Íconos de los botones y de los menús |
+| `app/js/youtube.js` | Averigua qué transmite cada canal y busca videos y canales |
 | `app/js/discover.js` | Propone canales para un tema |
-| `app/js/store.js` | Favoritos, temas propios, cambios a los incluidos, su orden, el idioma de los subtítulos, la calidad y el aspecto |
+| `app/js/store.js` | Favoritos, temas propios, cambios a los incluidos, su orden, las últimas búsquedas, el idioma de los subtítulos, la calidad y el aspecto |
 | `app/js/themes.js`, `app/css/themes.css` | Los aspectos y su cambio según la hora |
 | `service/service.js` | Proxy local en la TV: una página web no puede consultar YouTube directamente |
 | `wgt/` | Lo que necesita el paquete .wgt para funcionar sin TizenBrew: manifiesto, arranque, ícono (`icon.svg` es el original de `icon.png`) y servidor de la página |

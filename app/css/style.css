@@ -97,7 +97,7 @@ body {
 .osd-line.sel .line { height: 1.4rem; }
 .osd-line.sel .line b { width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem; background: #f3eee0; }
 .osd-buttons { display: -webkit-flex; display: flex; height: 5.6rem; margin-top: 1.4rem; overflow: hidden; }
-/* Caben diez, y el señalado con su nombre. */
+/* Caben diez, y el señalado con su nombre. Cuando son más, van más juntos. */
 .btn { display: -webkit-flex; display: flex; -webkit-flex: none; flex: none; -webkit-align-items: center; align-items: center; height: 5.6rem; margin-right: .6rem; padding: 0 1.3rem; border-radius: .8rem; background: rgba(243, 238, 224, .16); white-space: nowrap; cursor: pointer; }
 .btn svg { width: 3rem; height: 3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .btn .f { fill: currentColor; stroke: none; }
@@ -106,6 +106,7 @@ body {
 .btn em { min-width: 0; margin: 0 .8rem 0 1.2rem; overflow: hidden; text-overflow: ellipsis; font-size: 2.4rem; font-style: normal; font-weight: 600; }
 .btn.sel { -webkit-flex: 0 1 auto; flex: 0 1 auto; min-width: 0; background: #f3eee0; color: #06181c; }
 .btn.sel .hole { stroke: #f3eee0; }
+.many .btn { margin-right: .4rem; padding: 0 1rem; }
 
 .tag { display: inline-block; padding: .2rem 1.2rem; border-radius: .4rem; background: #f3eee0; color: #06181c; font-weight: 600; }
 .tag.on-air { background: #ff5140; color: #fff; }
@@ -157,6 +158,7 @@ body {
 .guide-lists { position: absolute; top: 5rem; bottom: 4rem; left: 3rem; width: 34.4rem; overflow: hidden; }
 .guide-lists .row, .page-tabs .row { min-height: 6rem; }
 .guide-lists .scroll h3, .page-tabs .scroll h3 { padding: 2rem 2.4rem .8rem; }
+.guide-lists svg { -webkit-flex: none; flex: none; width: 3.2rem; height: 3.2rem; margin-right: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .guide-channels { position: absolute; top: 5rem; bottom: 4rem; left: 41rem; width: 63rem; }
 .guide-channels .viewport { position: absolute; top: 8.4rem; bottom: 0; left: 0; right: 0; }
 .guide-channels .ch > b { width: 6rem; font-size: 4.2rem; }
@@ -224,7 +226,11 @@ input {
 input:focus { border-color: #f3eee0; }
 input::-webkit-input-placeholder { color: #8fa6a6; }
 .search input { margin: 3rem 0; }
-.search .viewport { position: absolute; top: 26rem; bottom: 11rem; left: 5.4rem; right: 5.4rem; }
+.search .viewport { position: absolute; top: 34.2rem; bottom: 11rem; left: 5.4rem; right: 5.4rem; }
+.search.ideas .viewport { top: 26rem; }
+.search .ch .logo { width: 8rem; height: 8rem; margin: 0 5.5rem 0 3.1rem; font-size: 3.6rem; line-height: 8rem; } /* centrado bajo las imágenes de los videos */
+.kinds { display: -webkit-flex; display: flex; }
+.kinds .row { min-height: 5.4rem; margin-right: 1rem; }
 .search .panel-foot { position: absolute; bottom: 5rem; left: 5.4rem; }
 .shot { width: 14.2rem; height: 8rem; margin-right: 2.4rem; border-radius: .6rem; background: #1c434a center / cover no-repeat; }
 
@@ -236,7 +242,18 @@ input::-webkit-input-placeholder { color: #8fa6a6; }
 .menu .check { width: 1rem; height: 1.9rem; margin: 0 .6rem .4rem 0; border-width: 0 .4rem .4rem 0; }
 .menu-title { padding: 0 2.4rem 3rem; font-size: 4rem; font-weight: 600; line-height: 1.15; }
 .prompt { position: absolute; top: 22rem; left: 50%; width: 104rem; margin-left: -52rem; padding: 5rem; border-radius: 1.4rem; background: #0b2429; }
-.droid .prompt { top: 6rem; } /* el teclado de Android TV ocupa la mitad de abajo */
+/* El teclado que dibuja la app en Android TV: diez teclas por fila. En la búsqueda, las ideas van al lado. */
+.keys { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.keys:empty { display: none; }
+.key { -webkit-flex: none; flex: none; width: 10%; height: 7.8rem; border: .4rem solid transparent; border-radius: 1.2rem; background: rgba(243, 238, 224, .14); background-clip: padding-box; font-size: 3.2rem; line-height: 7rem; text-align: center; cursor: pointer; }
+.key.wide { width: 20%; font-size: 2.6rem; }
+.key.sel { background-color: #f3eee0; color: #06181c; }
+.search .keys { display: none; }
+.search.ideas .keys { display: -webkit-flex; display: flex; width: 82rem; }
+.droid .search.ideas .viewport { left: 90rem; }
+.droid .search.ideas input, .droid .prompt input { border-color: #f3eee0; }
+.droid .prompt { top: 15rem; }
+.droid .prompt .keys { margin: 2.4rem -.4rem 0; }
 .prompt-label { display: block; margin-bottom: 2.4rem; font-size: 4rem; font-weight: 600; }
 .prompt .panel-foot { margin-top: 2.4rem; padding: 0; }
 

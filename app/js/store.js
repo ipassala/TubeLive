@@ -1,5 +1,5 @@
 /*
- * Favoritos, temas propios, cambios a los incluidos, su orden, el aspecto y el último canal visto. Se guardan en la TV (localStorage).
+ * Favoritos, temas propios, cambios a los incluidos, su orden, las últimas búsquedas, el aspecto y el último canal visto. Se guardan en la TV (localStorage).
  */
 (function () {
     'use strict';
@@ -198,6 +198,13 @@
         },
         // Deja un tema incluido como venía.
         restoreList: function (listId) { delete data.edits[listId]; save(); },
+
+        // Lo último que se buscó, de lo más nuevo a lo más antiguo.
+        searches: function () { return data.searches || []; },
+        addSearch: function (text) {
+            data.searches = [text].concat(TL.store.searches().filter(function (t) { return t !== text; })).slice(0, 6);
+            save();
+        },
 
         last: function () { return data.last; },
         setLast: function (listId, index) { data.last = { list: listId, i: index }; save(); },

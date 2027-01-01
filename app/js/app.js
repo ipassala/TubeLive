@@ -581,28 +581,16 @@
         toast(S.cur.n + ' está transmitiendo. En la barra, elige Ver en vivo');
     }
 
-    // El canal que está a steps del actual. Al terminar un tema sigue el próximo, y después del último,
-    // el primero. Salta los ocultos y los vacíos.
+    // El canal que está a steps del actual, siempre dentro del tema: después del último viene el primero.
     function neighbor(steps) {
-        var all = store.allLists(), dir = steps < 0 ? -1 : 1;
-        var ids = all.map(function (l) { return l.id; }), at = ids.indexOf(currentList().id), i = S.i;
-        for (var left = Math.abs(steps); left; left--) {
-            i += dir;
-            if (all[at].channels[i]) continue;
-            for (var k = 1; k <= all.length; k++) {
-                var next = (((at + dir * k) % all.length) + all.length) % all.length;
-                if (all[next].channels.length && !store.hidden(ids[next])) { at = next; break; }
-            }
-            i = dir > 0 ? 0 : all[at].channels.length - 1;
-        }
-        return all[at].channels[i] ? { list: all[at], i: i } : null;
+        var list = currentList(), n = list.channels.length;
+        return n ? { list: list, i: (((S.i + steps) % n) + n) % n } : null;
     }
     function zap(delta) {
-        var spot = neighbor(delta);
-        if (!spot) return toast('No hay canales. Abre el menú con Volver para agregarlos.');
-        var other = spot.list.id !== S.listId;
-        tune(spot.list.channels[spot.i], spot.list.id, spot.i);
-        if (other) toast(spot.list.name);
+        var spot = neighbor(delta), list = currentList(), entry = spot && list.channels[spot.i];
+        if (!entry) return toast(list.name + ' no tiene canales. Abre el menú con Volver y elige otro tema.');
+        if (list.channels.length === 1 && !S.want && store.same(entry, S.cur)) return toast('Es el único canal de ' + list.name);
+        tune(entry, list.id, spot.i);
     }
     function backToPrevious() {
         if (!S.prev) return toast('Todavía no hay un canal anterior');
@@ -711,10 +699,12 @@
     }
     function viewers(n) {
         if (!n) return '';
-        var t = n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M'
+        return short(n) + (n === 1 ? ' espectador' : ' espectadores');
+    }
+    function short(n) {
+        return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' M'
             : n >= 1e4 ? Math.round(n / 1e3) + ' mil'
                 : String(n).replace(/(\d)(\d{3})$/, '$1.$2');
-        return t + (n === 1 ? ' espectador' : ' espectadores');
     }
 
     function renderOsd() {
@@ -945,6 +935,7 @@
         if (on) button('quality', 'quality', qualityLabel(), openQuality);
         if (on) button('dark', 'screenOff', 'Apagar pantalla', function () { setMode('dark'); });
         button('fav', fav ? 'heartOn' : 'heart', fav ? 'Quitar de favoritos' : 'Favorito', function () { toggleFav(S.cur); });
+        button('topic', 'toTopic', 'Agregar a tema', function () { chooseList(S.cur, backToBar); });
         return list;
     }
     // Posición del botón señalado. Si dejó de estar, el foco vuelve a Pausa.
@@ -958,6 +949,7 @@
         if (!active && !S.videoId && !S.byChannel) return sync($('osd-buttons'), []); // cambiando de canal
         var list = controlButtons(), at = buttonAt(list);
         var here = active && zone() === 'buttons';
+        $('osd-buttons').classList.toggle('many', list.length > 10);
         sync($('osd-buttons'), list.map(function (b, k) {
             var sel = here && k === at;
             return '<span class="btn' + (sel ? ' sel' : '') + '" data-button="' + b.key + '">' + TL.icon(b.icon) + (sel ? '<em>' + esc(b.label) + '</em>' : '') + '</span>';
@@ -1148,26 +1140,32 @@
         if (minutes < 60) return minutes + ' min';
         return Math.floor(minutes / 60) + ' h' + (minutes % 60 ? ' ' + minutes % 60 + ' min' : '');
     }
+    // De una búsqueda vienen además su canal y cuánto se ha visto.
     function videoLine(v) {
-        return v.live ? viewers(v.viewers) : [lengthText(v.minutes), v.when].filter(Boolean).join(' · ');
+        return (v.live ? [v.channel, viewers(v.viewers)]
+            : [v.channel, lengthText(v.minutes), v.when, v.views && short(v.views) + ' vistas']).filter(Boolean).join(' · ');
     }
     function videoMark(v) {
         return blocked[v.id] ? 'Solo en YouTube' : v.id === opening ? 'Abriendo…' : v.id === S.videoId ? 'Viendo' : done[v.id] ? 'Visto'
             : resume[v.id] > 60 ? 'Vas en ' + lengthText(Math.round(resume[v.id] / 60)) : '';
     }
-    // Filas de video. Solo se dibujan las cercanas, de a seis: un programa puede traer cien.
-    function paintVideos(view, videos, at, focused, attr) {
+    // Una columna larga, de filas iguales. Solo se dibujan las cercanas, de a seis: un programa puede traer cien.
+    function paintMany(view, n, at, focused, draw) {
         if (!focused) at = 0;
-        var n = videos.length, from = Math.floor(Math.max(0, at - 6) / 6) * 6, to = Math.min(n, from + 24);
-        var items = videos.slice(from, to).map(function (v, k) {
-            return '<div class="row ch vid' + (blocked[v.id] ? ' blocked' : '') + '" data-' + attr + '="' + (k + from) + '">' +
-                '<span class="shot" style="background-image:url(' + yt.small(esc(v.id)) + ')"></span>' +
-                '<div><strong>' + esc(v.title) + '</strong><span>' + esc(videoLine(v)) + '</span></div><small>' +
-                (videoMark(v) || (v.live ? '<b class="tag on-air">En vivo</b>' : '')) + '</small></div>';
-        });
-        items.unshift('<div style="height:' + from * 10.4 + 'rem"></div>');
+        var from = Math.floor(Math.max(0, at - 6) / 6) * 6, to = Math.min(n, from + 24);
+        var items = ['<div style="height:' + from * 10.4 + 'rem"></div>'];
+        for (var k = from; k < to; k++) items.push(draw(k));
         items.push('<div style="height:' + (n - to) * 10.4 + 'rem"></div>');
         paint(view, items, at - from + 1, focused ? 'sel' : '');
+    }
+    function videoRow(v, attr, k, label) {
+        return '<div class="row ch vid' + (blocked[v.id] ? ' blocked' : '') + '" data-' + attr + '="' + k + '">' +
+            '<span class="shot" style="background-image:url(' + yt.small(esc(v.id)) + ')"></span>' +
+            '<div><strong>' + esc(v.title) + '</strong><span>' + esc(videoLine(v)) + '</span></div><small>' +
+            (label || videoMark(v) || (v.live ? '<b class="tag on-air">En vivo</b>' : '')) + '</small></div>';
+    }
+    function paintVideos(view, videos, at, focused, attr) {
+        paintMany(view, videos.length, at, focused, function (k) { return videoRow(videos[k], attr, k); });
     }
 
     // Los videos que se están ofreciendo en la pantalla actual y cuál está señalado.
@@ -1175,6 +1173,7 @@
         if (S.mode === 'controls' && zone() === 'videos') return { videos: barVideos(), at: V.i, reach: 3, draw: renderVideos };
         if (S.mode === 'channel') return { videos: channelVideos(), at: C.row, reach: 7, draw: renderChannel };
         if (S.mode === 'guide' && G.col === 'videos') return { videos: G.videos, at: G.vid, reach: 4, draw: renderGuide };
+        if (S.mode === 'search' && !Q.ideas) return { videos: searchRows(), at: Q.i, reach: 6, draw: renderSearch };
         return {};
     }
 
@@ -1189,7 +1188,7 @@
         var next = [0, 1, -1, 2, -2, 3, 4, 5, 6, 7].filter(function (d) { return d <= view.reach; }).map(function (d) {
             return view.videos[view.at + d];
         }).filter(function (v) {
-            return v && !v.live && !blocked[v.id] && !allowed[v.id] && !checking[v.id];
+            return v && v.id && !v.live && !blocked[v.id] && !allowed[v.id] && !checking[v.id];
         })[0];
         if (!next) return;
         checking[next.id] = true;
@@ -1231,16 +1230,20 @@
     // vid: posición en la tercera. pick: el video señalado, para no perderlo si la lista cambia.
     var G = { col: 'channels', list: 0, row: 0, vid: 0, pick: '', rows: [], videos: [] };
     var sideTimer = null;
+    var SEARCH = { label: 'Buscar', icon: 'search', run: function () { openSearch(null, function () { backToGuide('Buscar'); }); } };
     var ACTIONS = [
-        { label: 'Buscar en vivo', run: function () { openSearch(null); } },
         { label: 'Crear tema', run: function () { createTopic('', function () { backToGuide('Crear tema'); }); } },
         { label: 'Administrar temas', run: function () { openManager(); } },
         { label: 'Configuración', run: function () { openSettings(); } },
         { label: 'Ayuda', run: function () { openHelp(function () { backToGuide('Ayuda'); }); } },
         { label: 'Salir', run: function () { exitApp(); } }
     ];
-    function guideRows() { return store.lists().concat(ACTIONS); }
-    function guideList() { return store.lists()[G.list] || null; }
+    // La primera columna: Buscar, los temas y las opciones. Un tema es el que tiene canales.
+    function guideRows() { return [SEARCH].concat(store.lists(), ACTIONS); }
+    function guideList() {
+        var row = guideRows()[G.list];
+        return row && row.channels ? row : null;
+    }
 
     // Filas de la columna del medio: los canales y cómo cambiarlos.
     function channelRows(list) {
@@ -1253,9 +1256,9 @@
 
     function openGuideAt(listId, row) {
         var at = -1;
-        store.lists().forEach(function (l, k) { if (l.id === listId) at = k; });
-        if (at < 0) row = 0; // está oculta o ya no existe
-        G.list = at < 0 ? 1 : at;
+        guideRows().forEach(function (r, k) { if (r.id === listId) at = k; });
+        if (at < 0) row = 0; // está oculto o ya no existe
+        G.list = at < 0 ? 2 : at; // el primero después de Favoritos
         G.col = 'channels';
         G.row = row || 0;
         showGuide();
@@ -1302,11 +1305,11 @@
     function renderGuide() {
         clearTimeout(guideTimer);
         guideTimer = null;
-        var lists = store.lists(), items = [], heading = '', tuned = -1;
+        var items = [], heading = '', tuned = -1;
         G.listAt = guideRows().map(function (row, k) {
-            var group = k < lists.length ? 'Temas' : 'Opciones';
+            var group = row === SEARCH ? '' : row.channels ? 'Temas' : 'Opciones';
             if (group !== heading) { heading = group; items.push('<h3>' + group + '</h3>'); }
-            return items.push('<div class="row" data-list="' + k + '"><span>' + esc(row.name || row.label) + '</span></div>') - 1;
+            return items.push('<div class="row" data-list="' + k + '">' + (row.icon ? TL.icon(row.icon) : '') + '<span>' + esc(row.name || row.label) + '</span></div>') - 1;
         });
         paint($('guide-lists'), items, G.listAt[G.list], G.col === 'lists' ? 'sel' : 'open');
 
@@ -1516,9 +1519,14 @@
     function chooseList(entry, back) {
         var items = [{ label: 'Un tema nuevo', run: function () { createList(entry, back, back); } }];
         store.allLists().forEach(function (l) {
+            var there = l.channels.some(function (e) { return store.same(e, entry) || (e.c === entry.c && !entry.m && !entry.v); });
             if (!l.fixed) items.push({
-                group: 'Tus temas', label: l.name, tag: store.has(l.id, entry) ? 'Ya está' : '',
-                run: function () { store.add(l.id, entry); toast(entry.n + ' está en ' + l.name); back(); }
+                group: 'Tus temas', label: l.name, tag: there ? 'Ya está' : '',
+                run: function () {
+                    if (!there) store.add(l.id, entry);
+                    toast(entry.n + (there ? ' ya estaba en ' : ' quedó en ') + l.name);
+                    back();
+                }
             });
         });
         openMenu('Agregar ' + entry.n + ' a', items, back);
@@ -1549,7 +1557,7 @@
         $('prompt-hint').textContent = hint || 'Escribe el nombre y pulsa Listo. Volver cancela.';
         $('prompt-input').value = value;
         setMode('prompt');
-        $('prompt-input').focus();
+        if (DROID) openKeys($('prompt-input'), value, 'Listo', true, null, ok); else $('prompt-input').focus();
     }
 
     // entry: canal con que parte, o null si queda vacío.
@@ -1588,129 +1596,295 @@
             }
         ], back, 'Vuelven su nombre y sus canales originales.');
     }
+    // ---------------------------------------------------- teclado en pantalla
+
+    /*
+     * Android TV no siempre abre su teclado sobre una página, y sin él no hay cómo escribir. Ahí la app
+     * dibuja el suyo, que se recorre con las flechas. En Samsung se usa el de la TV.
+     */
+    var LETTERS = '1234567890qwertyuiopasdfghjklñzxcvbnm@.-'.split('');
+    var PLAIN = 'aeiouAEIOUáéíóúÁÉÍÓÚ', ACCENTED = 'áéíóúÁÉÍÓÚaeiouAEIOU';
+    // Cuatro filas de diez teclas y una quinta de cinco, el doble de anchas. col va siempre de 0 a 9.
+    var K = { input: null, text: '', row: 2, col: 4, upper: false, name: false, done: '', change: null, ok: null };
+
+    // name: es el nombre de un tema, que parte con mayúscula.
+    function openKeys(input, text, done, name, change, ok) {
+        K = { input: input, text: text, row: 2, col: 4, upper: name && !text, name: name, done: done, change: change, ok: ok };
+        renderKeys();
+    }
+    function writing() { return !!DROID && (S.mode === 'prompt' || (S.mode === 'search' && Q.on === 'text')); }
+    function keyAt() { return K.row < 4 ? K.row * 10 + K.col : 40 + (K.col >> 1); }
+    function renderKeys() {
+        var box = $(S.mode).querySelector('.keys');
+        sync(box, LETTERS.map(function (c) { return K.upper ? c.toUpperCase() : c; })
+            .concat('Mayús', 'Tilde', 'Espacio', 'Borrar', K.done).map(function (label, k) {
+                return '<span class="key' + (k < 40 ? '' : ' wide') + '" data-key="' + k + '">' + label + '</span>';
+            }));
+        mark(box, keyAt(), writing() ? 'sel' : '');
+        K.input.value = K.text || !K.input.placeholder ? K.text + (writing() ? '|' : '') : '';
+    }
+    function write(text) {
+        if (text.length > (K.input.maxLength > 0 ? K.input.maxLength : 60)) return;
+        K.upper = K.name && !text;
+        K.text = text;
+        renderKeys();
+        if (K.change) K.change(text);
+    }
+    function erase() { write(K.text.slice(0, -1)); }
+    function pressKey(at) {
+        var last = PLAIN.indexOf(K.text.slice(-1));
+        if (at < 40) return write(K.text + (K.upper ? LETTERS[at].toUpperCase() : LETTERS[at]));
+        if (at === 40) { K.upper = !K.upper; return renderKeys(); }
+        if (at === 41) {
+            if (!K.text || last < 0) return toast('Primero la vocal y después la tilde');
+            return write(K.text.slice(0, -1) + ACCENTED.charAt(last));
+        }
+        if (at === 42) return write(K.text + ' ');
+        if (at === 43) return erase();
+        if (K.text.trim()) K.ok(K.text.trim()); else toast('Escribe algo primero');
+    }
+    // aside: a dónde lleva ▶ desde el borde derecho, si hay algo ahí.
+    function keysKey(k, aside) {
+        var wide = K.row === 4;
+        if (k >= 48 && k <= 57) return write(K.text + (k - 48));
+        if (k === KEY.OK) return pressKey(keyAt());
+        if (k === KEY.RIGHT && aside && K.col > (wide ? 7 : 8)) return aside();
+        if (k === KEY.LEFT || k === KEY.RIGHT) K.col = (K.col + (k === KEY.LEFT ? -1 : 1) * (wide ? 2 : 1) + 10) % 10;
+        else if (k === KEY.UP || k === KEY.DOWN) K.row = (K.row + (k === KEY.UP ? 4 : 1)) % 5;
+        renderKeys();
+    }
+
     // ----------------------------------------------------------- búsqueda
 
-    var IDEAS = ['noticias chile en vivo', 'fútbol en vivo', 'radio en vivo', 'música en vivo', 'cámaras en vivo', 'documentales en vivo', 'dibujos animados en vivo', 'videojuegos en vivo'];
-    var Q = { target: null, back: null, rows: null, i: 0, typing: true, text: '', busy: false, seq: 0 };
+    var IDEAS = ['noticias de hoy', 'resumen del fútbol chileno', 'documentales en español', 'recetas chilenas', 'música en vivo', 'entrevistas', 'cámaras en vivo', 'dibujos animados'];
+    var KINDS = [['all', 'Todo'], ['videos', 'Videos'], ['channels', 'Canales'], ['live', 'En vivo']];
 
-    // listId: tema al que se agregan los canales. back: a dónde vuelve.
+    /*
+     * Mientras se escribe, la lista propone qué buscar. Después muestra lo encontrado, y arriba se elige
+     * de qué tipo.
+     *
+     * on: dónde está el foco: 'text' (escribiendo), 'kinds' (el tipo) o 'rows' (la lista).
+     * text: lo escrito. asked: lo que se buscó. ideas: la lista propone, en vez de mostrar lo encontrado.
+     * found: tipo -> {rows, more, failed}. rows es null mientras se consulta; more, la clave de lo que sigue.
+     */
+    var Q = { target: null, back: null, on: 'text', text: '', asked: '', ideas: true, hints: [], kinds: KINDS, kind: 0, found: {}, i: 0 };
+    var hintTimer = null, kindTimer = null;
+
+    // listId: tema al que se agregan los canales. Sin él se busca algo para ver. back: a dónde vuelve.
     function openSearch(listId, back) {
-        Q.target = listId;
-        Q.back = back || function () { if (listId) openGuideAt(listId, 0); else openGuide(); };
-        Q.rows = null;
-        Q.i = 0;
-        Q.text = '';
-        Q.busy = false;
+        Q = {
+            target: listId, back: back || function () { openGuideAt(listId, 0); },
+            on: 'text', text: '', asked: '', ideas: true, hints: [], kinds: listId ? KINDS.slice(2) : KINDS, kind: 0, found: {}, i: 0
+        };
         $('search-input').value = '';
         setMode('search');
-        typing(true);
+        editText();
     }
 
-    function typing(yes) {
-        Q.typing = yes;
-        if (yes) $('search-input').focus(); else releaseInput();
+    function editText() {
+        Q.on = 'text';
+        Q.i = 0;
+        if (DROID) {
+            Q.ideas = true;
+            openKeys($('search-input'), Q.text, 'Buscar', false, textChanged, runSearch);
+            hintSoon();
+        } else $('search-input').focus();
         renderSearch();
     }
-
-    function searchRows() { return Q.rows || IDEAS; }
-
-    function resultEntry(r) {
-        var e = { n: r.channel, c: r.channelId };
-        if (r.id) { e.v = r.id; e.t = r.title; }
-        return e;
+    // De escribir a lo que hay debajo.
+    function leaveText() {
+        Q.on = Q.ideas ? 'rows' : 'kinds';
+        releaseInput();
+        renderSearch();
     }
-
-    function renderSearch() {
-        var box = $('search');
-        var list = Q.target && listById(Q.target);
-        fill(box.querySelector('.panel-head'), esc(list ? 'Agregar a ' + list.name : 'Buscar en vivo'));
-        var items = [], at = -1;
-        if (Q.busy) items.push('<p class="empty">Buscando…</p>');
-        else if (Q.text && Q.rows && !Q.rows.length) items.push('<p class="empty">Nadie está transmitiendo eso ahora. Prueba con otras palabras o con el @usuario del canal.</p>');
-        else {
-            if (!Q.rows) items.push('<h3>Ideas</h3>');
-            searchRows().forEach(function (r, k) {
-                if (!Q.typing && k === Q.i) at = items.length;
-                if (typeof r === 'string') {
-                    items.push('<div class="row" data-hit="' + k + '"><span>' + esc(r) + '</span></div>');
-                    return;
-                }
-                var added = Q.target && store.has(Q.target, resultEntry(r));
-                items.push('<div class="row ch" data-hit="' + k + '">' +
-                    '<span class="shot"' + (r.id ? ' style="background-image:url(https://i.ytimg.com/vi/' + esc(r.id) + '/mqdefault.jpg)"' : '') + '></span>' +
-                    '<div><strong>' + esc(r.channel) + '</strong><span>' + esc(r.title) + '</span></div>' +
-                    '<small>' + (added ? 'Agregado' : viewers(r.viewers)) + '</small></div>');
+    function textChanged(text) {
+        Q.text = text;
+        Q.ideas = true;
+        Q.i = 0;
+        hintSoon();
+        renderSearch();
+    }
+    function hintSoon() {
+        var mine = Q, text = Q.text.trim();
+        clearTimeout(hintTimer);
+        if (!text) { Q.hints = []; return; }
+        hintTimer = setTimeout(function () {
+            yt.suggest(text, function (rows) {
+                if (mine !== Q || text !== Q.text.trim()) return;
+                Q.hints = rows.slice(0, 10);
+                if (S.mode === 'search' && Q.ideas && Q.on === 'text') renderSearch();
             });
-        }
-        paint(box.querySelector('.viewport'), items, at, 'sel');
-        fill(box.querySelector('.panel-foot'), Q.typing ? '<b>&#9660;</b> ir a la lista'
-            : Q.rows ? (Q.target ? '<b>OK</b> agregar o quitar' : '<b>OK</b> opciones') + ' &nbsp; <b>&#9650;</b> escribir de nuevo'
-                : '<b>OK</b> buscar esto');
+        }, 250);
     }
+    // Qué se propone: cómo sigue lo escrito o, sin nada escrito, lo último que se buscó y algunas ideas.
+    function ideas() {
+        if (Q.text.trim()) return Q.hints;
+        var recent = store.searches();
+        return recent.concat(IDEAS.filter(function (t) { return recent.indexOf(t) < 0; }));
+    }
+
+    // Lo encontrado del tipo elegido, o undefined si todavía no se pide.
+    function hits() { return Q.found[Q.kinds[Q.kind][0]]; }
+    function searchRows() { return Q.ideas ? ideas() : (hits() || {}).rows || []; }
 
     function runSearch(text) {
         text = text.trim();
         if (!text) return;
-        var seq = ++Q.seq;
-        Q.text = text;
-        Q.busy = true;
-        Q.rows = [];
+        store.addSearch(text);
+        Q.text = Q.asked = text;
+        Q.found = {};
+        showHits();
+        askHits();
+    }
+    function showHits() {
+        Q.ideas = false;
+        Q.on = 'rows';
         Q.i = 0;
-        $('search-input').value = text;
-        typing(false);
-        yt.search(text, function (err, rows) {
-            if (seq !== Q.seq) return;
-            Q.busy = false;
-            Q.rows = rows || [];
-            if (err) {
-                Q.rows = null;
-                Q.text = '';
-                toast('La búsqueda no respondió. Revisa la conexión de la TV e intenta otra vez.');
-            }
-            if (S.mode !== 'search') return;
-            if (!searchRows().length) typing(true); else renderSearch();
+        clearTimeout(hintTimer);
+        $('search-input').value = Q.text = Q.asked;
+        releaseInput();
+        renderSearch();
+    }
+    function pickKind(k) {
+        Q.kind = clamp(k, 0, Q.kinds.length - 1);
+        Q.i = 0;
+        clearTimeout(kindTimer);
+        if (!hits()) kindTimer = setTimeout(askHits, 350); // al pasar rápido por varios, solo se pide el último
+        renderSearch();
+    }
+    function askHits() {
+        var found = Q.found, kind = Q.kinds[Q.kind][0];
+        if (found[kind]) return;
+        found[kind] = { rows: null };
+        yt.explore(Q.asked, kind, function (err, rows, more) {
+            found[kind] = { rows: rows || [], more: more, failed: !!err };
+            if (found !== Q.found || S.mode !== 'search') return;
+            if (!searchRows().length && Q.on === 'rows') Q.on = 'kinds';
+            renderSearch();
+        });
+        renderSearch();
+    }
+    // Cerca del final, trae los siguientes.
+    function moreHits() {
+        var h = !Q.ideas && hits(), more = h && h.more;
+        if (!more || Q.i < h.rows.length - 7) return;
+        h.more = '';
+        yt.nextPage(more, function (err, rows, next) {
+            var seen = {};
+            if (err) { h.more = more; return; } // se vuelve a pedir al seguir bajando
+            h.rows.forEach(function (r) { seen[r.id || r.channelId] = true; });
+            h.rows = h.rows.concat(rows.filter(function (r) { return !seen[r.id || r.channelId]; }));
+            h.more = next;
+            if (S.mode === 'search' && h === hits()) renderSearch();
         });
     }
 
-    function pickResult(r) {
-        var entry = resultEntry(r);
+    // Al agregar a un tema, una transmisión se guarda con su título: así se reconoce entre las del canal.
+    function hitEntry(r) {
+        var e = { n: r.channel, c: r.channelId };
+        if (Q.target && r.id) { e.v = r.id; e.t = r.title; }
+        return e;
+    }
+    function hitRow(r, k) {
+        var added = Q.target && store.has(Q.target, hitEntry(r)) ? 'Agregado' : '';
+        if (r.id) return videoRow(r, 'hit', k, added);
+        return '<div class="row ch" data-hit="' + k + '">' + logo(hitEntry(r), r.avatar) +
+            '<div><strong>' + esc(r.channel) + '</strong><span>' + esc(r.about) + '</span></div><small>' + (added || 'Canal') + '</small></div>';
+    }
+
+    function renderSearch() {
+        var box = $('search'), view = box.querySelector('.viewport'), list = Q.target && listById(Q.target);
+        var rows = searchRows(), here = Q.on === 'rows', h = hits() || {}, row = rows[Q.i], recent = store.searches().length, items = [], at = -1;
+        fill(box.querySelector('.panel-head'), esc(list ? 'Agregar a ' + list.name : 'Buscar'));
+        box.classList.toggle('ideas', Q.ideas);
+        sync($('search-kinds'), Q.ideas ? [] : Q.kinds.map(function (kind, k) {
+            return '<div class="row" data-kind="' + k + '"><span>' + kind[1] + '</span></div>';
+        }));
+        mark($('search-kinds'), Q.kind, Q.on === 'kinds' ? 'sel' : 'open');
+        if (Q.ideas) {
+            rows.forEach(function (text, k) {
+                var group = Q.text.trim() ? '' : !k && recent ? 'Búsquedas recientes' : k === recent ? 'Ideas' : '';
+                if (group) items.push('<h3>' + group + '</h3>');
+                if (here && k === Q.i) at = items.length;
+                items.push('<div class="row" data-hit="' + k + '"><span>' + esc(text) + '</span></div>');
+            });
+            paint(view, items, at, 'sel');
+            if (DROID) renderKeys();
+        } else if (rows.length) {
+            paintMany(view, rows.length, Q.i, here, function (k) { return hitRow(rows[k], k); });
+            checkSoon();
+        } else {
+            paint(view, ['<p class="empty">' + (!h.rows ? 'Buscando…' : h.failed ? 'YouTube no respondió. Revisa la conexión de la TV y busca otra vez.'
+                : Q.kinds[Q.kind][0] === 'live' ? 'Nadie está transmitiendo eso ahora.' : 'No encontré nada con eso. Prueba con otras palabras.') + '</p>'], -1, '');
+        }
+        fill(box.querySelector('.panel-foot'), (Q.on === 'text' ? (DROID ? (rows.length ? '<b>&#9654;</b> elegir de la lista' : '<b>OK</b> escribir') : '<b>&#9660;</b> ir a la lista')
+            : Q.on === 'kinds' ? '<b>&#9664; &#9654;</b> qué ver &nbsp; <b>&#9660;</b> resultados &nbsp; <b>&#9650;</b> buscar otra cosa'
+                : Q.ideas ? '<b>OK</b> buscar esto' + (DROID ? ' &nbsp; <b>&#9664;</b> teclado' : '')
+                    : Q.target ? '<b>OK</b> agregar o quitar'
+                        : row && row.id ? '<b>OK</b> ver &nbsp; <b>&#9654;</b> ir al canal' : '<b>OK</b> ver el canal') + ' &nbsp; <b>Volver</b> salir');
+    }
+
+    // Para volver a lo encontrado, en el mismo lugar.
+    function hitsAgain() {
+        var mine = Q;
+        return function () {
+            Q = mine;
+            comeBack = null;
+            setMode('search');
+            renderSearch();
+        };
+    }
+    function pickHit(rows, at) {
+        var r = rows[at], entry = hitEntry(r);
         if (Q.target) {
-            if (store.has(Q.target, entry)) {
-                var list = listById(Q.target);
-                list.channels.some(function (e, i) {
-                    if (store.same(e, entry)) { removeChannel(list, i); return true; }
-                    return false;
-                });
-            } else store.add(Q.target, entry);
+            var list = listById(Q.target);
+            if (!store.has(Q.target, entry)) store.add(Q.target, entry);
+            else list.channels.some(function (e, i) {
+                if (store.same(e, entry)) { removeChannel(list, i); return true; }
+                return false;
+            });
             return renderSearch();
         }
-        var back = function () { setMode('search'); typing(false); };
-        openMenu(entry.n, [
-            { label: 'Ver ahora', run: function () { setMode('watch'); tune(entry); } },
-            {
-                label: store.has(store.FAV, entry) ? 'Quitar de favoritos' : 'Agregar a favoritos',
-                run: function () { toggleFav(entry); back(); }
-            },
-            { label: 'Agregar a un tema', run: function () { chooseList(entry, back); } },
-            { label: 'Videos del canal', run: function () { openChannel(entry, back); } }
-        ], back);
+        if (!r.id) return openChannel(entry, hitsAgain());
+        tryVideo(rows, at, function (v) {
+            var back = hitsAgain();
+            watch();
+            tune(entry, null, 0, v);
+            comeBack = back;
+            // Del canal todavía no se sabe nada: su logo y lo demás que transmite.
+            if (age(entry.c) > FRESH) refresh(entry.c, true, function () { if (S.cur === entry && barSeen()) renderOsd(); });
+        });
     }
 
     function leaveSearch() {
-        Q.seq++;
+        // Si se iba a buscar otra cosa, vuelve a lo que había.
+        if (Q.asked && (Q.ideas || Q.on === 'text')) return showHits();
+        clearTimeout(hintTimer);
+        clearTimeout(kindTimer);
         Q.back();
     }
 
     function searchKey(k) {
         var rows = searchRows();
+        if (k !== KEY.OK) opening = ''; // se arrepintió
         if (k === KEY.BACK) return leaveSearch();
-        if (Q.busy) return;
-        if (k === KEY.UP) { if (Q.i === 0) return typing(true); Q.i--; }
-        else if (k === KEY.DOWN) Q.i = Math.min(Q.i + 1, rows.length - 1);
-        else if (k === KEY.OK && rows[Q.i]) {
-            if (typeof rows[Q.i] === 'string') return runSearch(rows[Q.i]);
-            return pickResult(rows[Q.i]);
+        if (Q.on === 'text') {
+            if (DROID) return keysKey(k, rows.length && leaveText);
+            return k === KEY.DOWN ? leaveText() : editText(); // el campo había perdido el foco
         }
+        if (Q.on === 'kinds') {
+            if (k === KEY.LEFT || k === KEY.RIGHT) return pickKind(Q.kind + (k === KEY.LEFT ? -1 : 1));
+            if (k === KEY.UP) return editText();
+            if ((k === KEY.DOWN || k === KEY.OK) && rows.length) Q.on = 'rows';
+            return renderSearch();
+        }
+        if (k === KEY.UP && !Q.i) { if (Q.ideas) return editText(); Q.on = 'kinds'; }
+        else if (k === KEY.UP || k === KEY.DOWN) Q.i = clamp(Q.i + (k === KEY.UP ? -1 : 1), 0, Math.max(0, rows.length - 1));
+        else if (k === KEY.CH_UP || k === KEY.CH_DOWN) Q.i = clamp(Q.i + (k === KEY.CH_UP ? -5 : 5), 0, Math.max(0, rows.length - 1));
+        else if (k === KEY.LEFT && Q.ideas && DROID) Q.on = 'text';
+        else if (k === KEY.RIGHT && rows[Q.i] && !Q.ideas && !Q.target) return openChannel(hitEntry(rows[Q.i]), hitsAgain());
+        else if (k === KEY.OK && rows[Q.i]) return Q.ideas ? runSearch(rows[Q.i]) : pickHit(rows, Q.i);
+        moreHits();
         renderSearch();
     }
 
@@ -2041,7 +2215,7 @@
         var hidden = store.hidden(list.id);
         if (!list.fixed) {
             act('move', 'Cambiar de lugar', 'Subirlo o bajarlo en el menú', function () { A.col = 'lists'; A.moving = 'list'; renderManager(); });
-            act(hidden ? 'eye' : 'eyeOff', hidden ? 'Mostrar' : 'Ocultar', hidden ? 'Volver a ponerlo en el menú' : 'Sacarlo del menú y del zapping, sin borrarlo', function () {
+            act(hidden ? 'eye' : 'eyeOff', hidden ? 'Mostrar' : 'Ocultar', hidden ? 'Volver a ponerlo en el menú' : 'Sacarlo del menú, sin borrarlo', function () {
                 var others = store.lists().filter(function (l) { return l.id !== list.id && l.channels.length; });
                 if (!hidden && !others.length) return toast('Deja al menos un tema a la vista');
                 store.setHidden(list.id, !hidden);
@@ -2228,22 +2402,22 @@
     // back: a dónde vuelve. Sin él, es la bienvenida.
     function openHelp(back) {
         var rows = [
-            ['CH &#9650; &#9660;', 'Cambiar de canal. Al terminar un tema sigue el próximo'],
+            ['CH &#9650; &#9660;', 'Cambiar de canal dentro del tema'],
             ['Flechas', 'Mostrar la barra y recorrerla: videos del canal, botones y línea de tiempo'],
             ['OK', 'Mostrar la barra y elegir'],
             ['Volver', 'En la barra, ir a la línea de tiempo y después ocultarla. Sin ella, abrir el menú'],
             ['0 – 9', 'Ir directo a un número de canal del tema'],
             ['<i class="k red"></i>', 'Guardar o quitar de favoritos'],
-            ['<i class="k green"></i>', 'Buscar canales en vivo'],
+            ['<i class="k green"></i>', 'Buscar videos y canales'],
             ['<i class="k yellow"></i>', 'Agregar este canal a un tema'],
             ['<i class="k blue"></i>', 'Volver al canal anterior']
         ];
         if (NO_CH) rows = [
-            ['&#9650; &#9660;', 'Cambiar de canal. Al terminar un tema sigue el próximo'],
+            ['&#9650; &#9660;', 'Cambiar de canal dentro del tema'],
             ['&#9664; &#9654; u OK', 'Entrar a la barra del canal'],
             ['En la barra', 'Las flechas recorren los videos, los botones y la línea de tiempo'],
             ['Volver', 'En la barra, ir a la línea de tiempo y después ocultarla. Sin ella, abrir el menú'],
-            ['En el menú', 'Elegir tema o canal, buscar, administrar los temas y salir']
+            ['En el menú', 'Buscar, elegir tema o canal, administrar los temas y salir']
         ];
         closeHelp = back || function () { watch(); showOsd(true); };
         $('help').innerHTML = '<div class="card"><h2>Tu control remoto</h2>' + rows.map(function (r) {
@@ -2279,7 +2453,7 @@
             case KEY.CAPTION: if (!S.videoId) return; X.key = 'captions'; return openCaptions();
             case KEY.BLUE: case KEY.PREV_CH: return backToPrevious();
             case KEY.RED: toggleFav(S.cur); return showOsd(true);
-            case KEY.GREEN: return openSearch(null);
+            case KEY.GREEN: return openSearch(null, watch);
             case KEY.YELLOW: return chooseList(S.cur, watch);
             case KEY.PLAY_PAUSE: openControls('buttons'); return player.toggle();
             case KEY.PLAY: return player.play();
@@ -2291,6 +2465,7 @@
     function onKey(ev) {
         var k = ev.keyCode;
         var input = document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null;
+        var keys = writing(), letter = keys && ev.key && (ev.key.length === 1 ? ev.key : k === 8 && 'borrar'); // de un teclado de verdad
         if (k === KEY.ESC) k = KEY.BACK;
         if (k === KEY.PAGE_UP) k = KEY.CH_UP;
         if (k === KEY.PAGE_DOWN) k = KEY.CH_DOWN;
@@ -2298,6 +2473,10 @@
 
         player.restoreSound();
         touched = Date.now();
+        if (letter) {
+            ev.preventDefault();
+            return k === 8 ? erase() : write(K.text + letter);
+        }
 
         if (input) {
             var accept = k === KEY.OK || k === KEY.IME_DONE;
@@ -2305,21 +2484,19 @@
             var down = k === KEY.DOWN;
             if (!accept && !cancel && !down) return; // que escriba tranquilo
             ev.preventDefault();
-            if (DROID && accept && !input.value.trim()) return DROID.typing(true); // se había cerrado el teclado
             if (S.mode === 'prompt') {
                 var name = input.value.trim();
                 if (accept && name) P.ok(name);
                 else if (cancel) P.back();
             } else if (S.mode === 'search') {
                 if (accept) runSearch(input.value);
-                else if (down) typing(false);
-                else if (k === KEY.IME_CANCEL) typing(false);
+                else if (down || k === KEY.IME_CANCEL) leaveText();
                 else leaveSearch();
             }
             return;
         }
 
-        if (k === KEY.OK && ev.repeat) return;
+        if (k === KEY.OK && ev.repeat && !(keys && keyAt() === 43)) return; // Borrar sí se puede mantener
         ev.preventDefault();
         // Con la pantalla apagada, cualquier tecla solo la enciende.
         if (S.mode === 'dark') { if (!ev.repeat) { watch(); showOsd(true); } return; }
@@ -2332,7 +2509,7 @@
             case 'proposal': return proposalKey(k);
             case 'menu': return menuKey(k);
             case 'search': return searchKey(k);
-            case 'prompt': return P.back();
+            case 'prompt': return keys && k !== KEY.BACK ? keysKey(k) : P.back();
             case 'settings': return settingsKey(k);
             case 'help':
                 if (k === KEY.OK || k === KEY.BACK) { store.setHelpSeen(); closeHelp(); }
@@ -2365,7 +2542,9 @@
         else if (d.item !== undefined) { M.i = +d.item; menuKey(KEY.OK); }
         else if (d.theme !== undefined) { T = { at: +d.theme, row: 0 }; settingsKey(KEY.OK); }
         else if (d.setting !== undefined) { T.row = +d.setting + 1; settingsKey(KEY.OK); }
-        else if (d.hit !== undefined) { Q.typing = false; Q.i = +d.hit; searchKey(KEY.OK); }
+        else if (d.hit !== undefined) { releaseInput(); Q.on = 'rows'; Q.i = +d.hit; searchKey(KEY.OK); }
+        else if (d.kind !== undefined) { releaseInput(); Q.on = 'kinds'; pickKind(+d.kind); }
+        else if (d.key !== undefined) { if (S.mode === 'search') Q.on = 'text'; K.row = Math.min(4, Math.floor(d.key / 10)); K.col = d.key < 40 ? d.key % 10 : (d.key - 40) * 2; pressKey(+d.key); }
     }
 
     // ----------------------------------------------------------- arranque
@@ -2439,13 +2618,9 @@
         TL.sleep = leave;
         TL.wake = comeHome;
         document.documentElement.classList.add('droid');
-        // Mientras se escribe, las teclas son del teclado en pantalla, que solo la app puede mostrar.
-        ['focusin', 'focusout'].forEach(function (name) {
-            document.addEventListener(name, function (ev) { if (ev.target.tagName === 'INPUT') DROID.typing(name === 'focusin'); });
-        });
-        $('search-input').setAttribute('enterkeyhint', 'search');
-        $('prompt-input').setAttribute('enterkeyhint', 'done');
-    }
+        // El campo solo muestra lo escrito con el teclado de la app: sin foco, el de Android no aparece.
+        ['search-input', 'prompt-input'].forEach(function (id) { $(id).readOnly = true; $(id).disabled = true; });
+    } else $('search-input').addEventListener('input', function () { textChanged(this.value); });
 
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('click', onClick);

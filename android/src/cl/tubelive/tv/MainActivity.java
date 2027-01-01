@@ -2,7 +2,6 @@ package cl.tubelive.tv;
 
 import android.annotation.TargetApi;
 import android.app.Activity;
-import android.content.Context;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -13,10 +12,8 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -35,7 +32,7 @@ import java.io.InputStream;
  */
 public final class MainActivity extends Activity {
     private static final String HOME = "http://127.0.0.1:" + LocalServer.PAGE_PORT + "/";
-    private static final int BACK = 10009, UP = 38, DOWN = 40;
+    private static final int BACK = 10009;
     /** Al mantener una tecla, cada cuánto se repite. Android lo hace cada 50 ms, demasiado rápido para una lista. */
     private static final int REPEAT_MS = 110;
 
@@ -44,7 +41,6 @@ public final class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WebView web;
-    private volatile boolean typing;
     private long lastKey;
     private long waiting; // desde cuándo la página debe la respuesta a una tecla, o 0
 
@@ -168,7 +164,6 @@ public final class MainActivity extends Activity {
         if (parent != null) parent.removeView(web);
         web.destroy();
         web = null;
-        typing = false;
         waiting = 0;
     }
 
@@ -181,8 +176,6 @@ public final class MainActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         final int key = keyFor(event.getKeyCode());
         if (key == 0 || web == null) return super.dispatchKeyEvent(event);
-        // Al escribir, lo demás es del campo de texto.
-        if (typing && key != BACK && key != UP && key != DOWN) return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
 
         boolean repeat = event.getRepeatCount() > 0;
@@ -200,15 +193,18 @@ public final class MainActivity extends Activity {
         return true;
     }
 
-    /** El código con que la página conoce cada tecla, que es el de Samsung (KEY en app/js/app.js). 0 si no la usa. */
+    /**
+     * El código con que la página conoce cada tecla, que es el de Samsung (KEY en app/js/app.js). 0 si no la usa:
+     * esas siguen su camino, y así llegan también las letras de un teclado conectado al equipo.
+     */
     private static int keyFor(int code) {
         if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) return 48 + code - KeyEvent.KEYCODE_0;
         if (code >= KeyEvent.KEYCODE_NUMPAD_0 && code <= KeyEvent.KEYCODE_NUMPAD_9) return 48 + code - KeyEvent.KEYCODE_NUMPAD_0;
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT: return 37;
-            case KeyEvent.KEYCODE_DPAD_UP: return UP;
+            case KeyEvent.KEYCODE_DPAD_UP: return 38;
             case KeyEvent.KEYCODE_DPAD_RIGHT: return 39;
-            case KeyEvent.KEYCODE_DPAD_DOWN: return DOWN;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 40;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
@@ -259,29 +255,5 @@ public final class MainActivity extends Activity {
                 }
             });
         }
-
-        /** El foco entró a un campo de texto o salió de él. El teclado hay que mostrarlo desde aquí. */
-        @JavascriptInterface public void typing(final boolean yes) {
-            typing = yes;
-            handler.post(new Runnable() {
-                @Override public void run() { keyboard(yes, 6); }
-            });
-        }
-    }
-
-    // El campo tarda un instante en quedar conectado al teclado: por eso se insiste.
-    private void keyboard(final boolean show, final int tries) {
-        if (web == null || typing != show) return;
-        InputMethodManager input = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-        if (input == null) return;
-        if (!show) {
-            input.hideSoftInputFromWindow(web.getWindowToken(), 0);
-            return;
-        }
-        web.requestFocus(View.FOCUS_DOWN);
-        if (tries < 6 && (input.isActive(web) || tries < 3) && input.showSoftInput(web, 0)) return;
-        if (tries > 0) handler.postDelayed(new Runnable() {
-            @Override public void run() { keyboard(true, tries - 1); }
-        }, 120);
     }
 }
