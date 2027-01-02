@@ -13,7 +13,12 @@
     var ONLY_LIVE = 'EgJAAQ==';                   // filtros de la búsqueda: en directo,
     var ONLY_CHANNELS = 'EgIQAg==';               // canales,
     var ONLY_VIDEOS = 'EgYIBBABGAI=';             // y videos de más de 20 minutos de este mes
-    var KINDS = { videos: 'EgIQAQ==', channels: ONLY_CHANNELS, live: ONLY_LIVE }; // los de explore()
+    // Los de explore() y, para Descubrir, videos de 4 a 20 minutos: de este año (year) o de cualquiera (brief),
+    // y de más de 20 de este año (yearLong).
+    var KINDS = {
+        videos: 'EgIQAQ==', channels: ONLY_CHANNELS, live: ONLY_LIVE,
+        year: 'EgYIBRABGAM=', yearLong: 'EgYIBRABGAI=', brief: 'EgQQARgD'
+    };
 
     /*
      * Lo que se usa de una pestaña de canal. Sin esto YouTube manda cerca de 800 KB, y en la TV
@@ -27,11 +32,16 @@
         'metadata.channelMetadataRenderer(title,avatar)';
     // Y de una búsqueda, que así pesa ocho veces menos. Lo segundo es para las páginas que siguen.
     var HITS = 'itemSectionRenderer.contents(' +
-        'videoRenderer(videoId,title,lengthText,publishedTimeText,viewCountText,ownerText,longBylineText,thumbnailOverlays,badges),' +
+        'videoRenderer(videoId,title,lengthText,publishedTimeText,viewCountText,ownerText,longBylineText,thumbnailOverlays,badges,' +
+        'channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer.thumbnail),' +
         'channelRenderer(channelId,title,thumbnail,subscriberCountText,videoCountText)),' +
         'continuationItemRenderer.continuationEndpoint.continuationCommand.token';
     var RESULTS = 'contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents(' + HITS + '),' +
         'onResponseReceivedCommands.appendContinuationItemsAction.continuationItems(' + HITS + ')';
+    // De una lista de reproducción, que completa pesa más de un megabyte.
+    var ITEMS = 'contents.twoColumnBrowseResultsRenderer.tabs.tabRenderer.content.sectionListRenderer.contents.itemSectionRenderer.contents.' +
+        'lockupViewModel(contentId,contentImage.thumbnailViewModel.overlays.thumbnailBottomOverlayViewModel.badges.thumbnailBadgeViewModel.text,' +
+        'metadata.lockupMetadataViewModel(title.content,metadata.contentMetadataViewModel.metadataRows.metadataParts))';
 
     // TizenBrew arranca el servicio mientras carga la página: al abrir la app puede no estar listo aún.
     var STARTUP = 10000;
@@ -210,11 +220,21 @@
         }).filter(function (e) { return e.id && e.minutes; });
     }
 
-    // cb(err, [{id, title, minutes, when, age}]) con los últimos videos subidos por el canal.
+    // cb(err, [{id, title, minutes, when, age}]) con los últimos videos subidos por el canal. Los que YouTube
+    // arma para cada artista ("Nombre - Topic") no tienen videos sino discos: de esos, las canciones.
     function videos(channelId, cb) {
         tab(channelId, VIDEOS_TAB, function (err, data) {
             if (err) return cb(err);
-            cb(null, parseEpisodes(data));
+            var list = parseEpisodes(data), albums = list.length ? [] : find(data, 'lockupViewModel', []).filter(function (v) {
+                return /^OLAK/.test(v.contentId || '');
+            }).slice(0, 2), left = albums.length, songs = [];
+            if (!left) return cb(null, list);
+            albums.forEach(function (album, k) {
+                listing(album.contentId, function (err, data) {
+                    songs[k] = err ? [] : parseEpisodes(data);
+                    if (!--left) cb(null, songs[0].concat(songs[1] || []));
+                });
+            });
         });
     }
 
@@ -234,13 +254,44 @@
         });
     }
 
-    // cb(err, episodios) de un programa, en el orden que les dio el canal. Llegan hasta 100.
+    // Lo que trae una lista de reproducción: hasta 100. Si con ITEMS no llega nada, la pide completa.
+    function listing(listId, cb) {
+        function whole() { call('browse', { browseId: 'VL' + listId }, cb); }
+        if (!ITEMS) return whole();
+        call('browse', { browseId: 'VL' + listId, context: { fields: ITEMS } }, function (err, data) {
+            if (err === 'http 400') { ITEMS = ''; return whole(); }
+            if (err || find(data, 'lockupViewModel', []).length) return cb(err, data);
+            whole();
+        });
+    }
+    // cb(err, episodios) de un programa, en el orden que les dio el canal.
     function programVideos(programId, cb) {
-        call('browse', { browseId: 'VL' + programId }, function (err, data) {
+        listing(programId, function (err, data) {
             if (err) return cb(err);
             cb(null, parseEpisodes(data));
         });
     }
+    // cb(err, filas) de una lista de música, como las de hits() pero sin la imagen del canal.
+    function tracks(listId, cb) {
+        listing(listId, function (err, data) {
+            if (err) return cb(err);
+            cb(null, find(data, 'lockupViewModel', []).map(function (v) {
+                var row = parseEpisodes([{ lockupViewModel: v }])[0];
+                if (!row) return null;
+                find(v.metadata, 'metadataParts', []).forEach(function (parts) {
+                    parts.forEach(function (p) {
+                        var id = find(p, 'browseId', [])[0], text = textOf(p.text);
+                        if (id && !row.channelId) { row.channelId = id; row.channel = artist(text); }
+                        else if (/visualizaci|vistas/i.test(text)) row.views = parseViewers(text);
+                    });
+                });
+                delete row.age;
+                row.views = row.views || 0;
+                return row;
+            }).filter(function (row) { return row && row.channelId; }));
+        });
+    }
+    function artist(channel) { return channel.replace(/ - (Topic|Tema)$/, ''); }
 
     // Búsquedas para proponer canales de un tema. Cada una entrega de qué canal salió el resultado.
     function searchChannels(query, cb) {
@@ -265,11 +316,67 @@
         });
     }
 
-    // cb(true) si el video se puede ver en TubeLive, cb(false) si su dueño lo bloquea fuera de
-    // YouTube y cb(null) si no se pudo averiguar.
+    // cb(true) si el video se puede ver en TubeLive, cb(false, motivo) si su dueño lo bloquea fuera de
+    // YouTube o no se está transmitiendo, y cb(null) si no se pudo averiguar.
     function embeddable(videoId, cb) {
         call('embed', { videoId: videoId }, function (err, data) {
-            cb(err || !data.status ? null : data.status === 'OK');
+            cb(err || !data.status ? null : data.status === 'OK', err ? '' : data.status);
+        });
+    }
+
+    /*
+     * Contenido hecho con IA. YouTube lo marca ("Creado con IA") cuando quien lo subió lo declara o él mismo se
+     * da cuenta. Muchos no lo declaran: por eso también se mira si lo cuentan en el título, el nombre del canal,
+     * la descripción o las etiquetas. Lo que nadie dice no hay cómo saberlo.
+     */
+    var MADE = 'engagementPanels.engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer.items.' +
+        'howThisWasMadeSectionViewModel(bodyHeader.content,bodyText.content)';
+    var BEFORE_AI = Date.UTC(2023, 5, 1);    // hasta aquí casi no había: no hace falta preguntar
+    var MAKERS = 'sunoai|udio|riffusion|mureka|musicgen|midjourney|eleven ?labs|heygen|kling ?ai|hailuo|runwayml|stable diffusion|synthesia|invideo';
+    var THINGS = 'generated|generad[oa]s?|generativ[oa]s?|generative|assisted|music|songs?|covers?|art|artists?|bands?|vocals?|voices?|visuals?|videos?|animations?|tools?|musica|cancion(?:es)?';
+    var TELLING = [
+        new RegExp('\\b(' + MAKERS + ')\\b'),
+        /\b(with|con|by|en|in|using|usando|feat\.?|via) ?suno\b|\bsuno ?\.?(ai|com|v\d|studio)|#suno\b/, // a secas es "escucha", en hindi
+        /\b(inteligencia artificial|artificial intelligence|inteligencia artificiale|intelligenza artificiale|intelligence artificielle)\b/,
+        /\b(cread|generad|hech|realizad|producid|elaborad|compuest|narrad|desarrollad|asistid|apoy|ayuda)\w*\b[^.\n]{0,50}\bia\b/,
+        /\b(made|created|generated|produced|composed|powered|assisted|using|use of|with)\b[^.\n]{0,30}\bai\b/,
+        new RegExp('\\b(ai|ia)[- ]?(' + THINGS + ')\\b'),
+        /#(ai|ia)\b/
+    ];
+    function flat(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    // "Sin IA", "no AI was used": es justo lo contrario.
+    function claims(text) { return flat(text).replace(/\b(no|not|sin|without|zero|cero|non)( use of| uso de)? (ai|ia|inteligencia artificial|artificial intelligence)\b/gi, ''); }
+    function tellsAI(text) {
+        text = claims(text).toLowerCase();
+        return TELLING.some(function (r) { return r.test(text); });
+    }
+    // Un título corto casi nunca lo explica: basta con que diga IA o AI en mayúsculas. "J'AI" no cuenta.
+    function namedAI(v) {
+        var text = v.title + ' · ' + v.channel;
+        return /(^|[^\w'’])(IA|AI|A\.I\.)(?![\w'’])/.test(claims(text)) || tellsAI(text);
+    }
+    function olderThanAI(v) { return !!v.when && Date.now() - parseAge(v.when) * 3600000 < BEFORE_AI; }
+    // cb(true) si está hecho con IA, cb(false) si nada lo indica y cb(null) si no se pudo averiguar.
+    function madeByAI(v, cb) {
+        var left = 2, sure = null;
+        function heard(yes) {
+            if (!left) return;
+            if (yes !== null) sure = yes;
+            left = yes ? 0 : left - 1;
+            if (!left) cb(sure);
+        }
+        if (olderThanAI(v)) return cb(false);
+        if (namedAI(v)) return cb(true);
+        call('next', { videoId: v.id, context: { fields: MADE } }, function (err, data) {
+            if (err) return heard(null);
+            heard(find(data, 'howThisWasMadeSectionViewModel', []).some(function (how) {
+                // También se usa para "Doblado automáticamente", que no dice nada del video.
+                return /\bia\b|alterad|sintetic/.test(plain(textOf(how.bodyHeader)));
+            }));
+        });
+        call('player', { videoId: v.id, context: { fields: 'videoDetails(shortDescription,keywords)' } }, function (err, data) {
+            var about = (data && data.videoDetails) || {};
+            heard(err ? null : tellsAI(about.shortDescription + '\n' + (about.keywords || []).join('\n')));
         });
     }
 
@@ -348,6 +455,8 @@
         results({ query: q, params: KINDS[kind] }, cb);
     }
     function nextPage(more, cb) { results({ continuation: more }, cb); }
+    // Lo mismo, sin averiguar si el texto es un @usuario.
+    function hits(query, kind, cb) { results({ query: query, params: KINDS[kind] }, cb); }
     function results(payload, cb) {
         if (RESULTS) payload.context = { fields: RESULTS };
         call('search', payload, function (err, data) {
@@ -369,23 +478,39 @@
             cb(null, rows, (find(data, 'continuationCommand', [])[0] || {}).token || '');
         });
     }
+    function avatarOf(node) {
+        var image = (find(node, 'thumbnails', [])[0] || [])[0];
+        return image ? image.url.replace(/^\/\//, 'https://') : '';
+    }
     function fromChannelRenderer(c) {
-        var image = ((c.thumbnail || {}).thumbnails || [])[0];
         return {
-            channelId: c.channelId, channel: textOf(c.title), avatar: image ? image.url.replace(/^\/\//, 'https://') : '',
+            channelId: c.channelId, channel: textOf(c.title), avatar: avatarOf(c.thumbnail),
             about: [textOf(c.subscriberCountText), textOf(c.videoCountText)].filter(Boolean).join(' · ')
         };
     }
     function fromHit(v) {
-        var live = fromVideoRenderer(v), time = textOf(v.lengthText), owner;
-        if (live) { live.live = true; return live; }
+        var live = fromVideoRenderer(v), time = textOf(v.lengthText), avatar = avatarOf(v.channelThumbnailSupportedRenderers), owner;
+        if (live) { live.live = true; live.avatar = avatar; return live; }
         if (!v.videoId || !time) return null; // todavía no se estrena
         owner = ((v.ownerText || v.longBylineText || {}).runs || [])[0] || {};
         return {
             id: v.videoId, title: textOf(v.title), minutes: Math.max(1, parseMinutes(time)),
             when: (/hace .+/i.exec(textOf(v.publishedTimeText)) || [''])[0], views: parseViewers(textOf(v.viewCountText)),
-            channel: owner.text || '', channelId: ((owner.navigationEndpoint || {}).browseEndpoint || {}).browseId || ''
+            channel: owner.text || '', channelId: ((owner.navigationEndpoint || {}).browseEndpoint || {}).browseId || '', avatar: avatar
         };
+    }
+
+    // Listas de reproducción sobre algo, de las que arma la gente: cb(err, ids).
+    var LISTS = 'contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents.itemSectionRenderer.contents.' +
+        'lockupViewModel(contentId,contentType)';
+    function playlists(query, cb) {
+        var payload = { query: query, params: 'EgIQAw==' };
+        if (LISTS) payload.context = { fields: LISTS };
+        call('search', payload, function (err, data) {
+            if (err === 'http 400' && LISTS) { LISTS = ''; return playlists(query, cb); }
+            if (err) return cb(err);
+            cb(null, find(data, 'lockupViewModel', []).map(function (l) { return l.contentId; }).filter(function (id) { return /^PL/.test(id); }));
+        });
     }
 
     // Cómo podría seguir lo que se está escribiendo: cb([textos]). YouTube lo entrega como un script, así
@@ -431,9 +556,7 @@
     }
 
     // Sin tildes ni mayúsculas, para comparar.
-    function plain(s) {
-        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    }
+    function plain(s) { return flat(s).toLowerCase(); }
     // Una entrada con "only" pide solo lo que hable de esas palabras: sirve para poner en
     // un tema un canal que también trata otras cosas.
     function about(title, entry) {
@@ -470,13 +593,18 @@
         videos: videos,
         programs: programs,
         programVideos: programVideos,
+        tracks: tracks,
         search: search,
         explore: explore,
         nextPage: nextPage,
+        hits: hits,
+        playlists: playlists,
         suggest: suggest,
         searchChannels: searchChannels,
         searchVideos: searchVideos,
         embeddable: embeddable,
+        madeByAI: madeByAI,
+        namedAI: namedAI,
         began: began,
         pick: pick,
         about: about,

@@ -2,7 +2,7 @@
  * Servicio local de TubeLive. TizenBrew lo ejecuta en el Node de la TV.
  *
  * YouTube no permite que una página web de otro origen consulte su API interna (CORS),
- * así que este proxy reenvía solo cuatro consultas de lectura y averigua si un video se puede
+ * así que este proxy reenvía solo cinco consultas de lectura y averigua si un video se puede
  * ver fuera de YouTube. El resto de la lógica está en app/js/youtube.js.
  *
  * Tizen 3 trae Node 4: usar solo ES5 y módulos nativos.
@@ -16,7 +16,7 @@
     var PORT = 8099;
     var MAX_BODY = 32 * 1024;
     var MAX_PAGE = 2 * 1024 * 1024;
-    var ALLOWED = { 'search': true, 'browse': true, 'player': true, 'navigation/resolve_url': true };
+    var ALLOWED = { 'search': true, 'browse': true, 'player': true, 'next': true, 'navigation/resolve_url': true };
     var LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
     var CLIENT = { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'es', gl: 'CL' };
     var USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -65,14 +65,15 @@
         upstream.end(body);
     }
 
-    // El reproductor insertado dice en su propia página si el dueño del video permite usarlo.
-    function checkEmbed(videoId, res) {
+    // El reproductor insertado dice en su propia página si el dueño del video permite usarlo. Depende de la
+    // dirección de la app: casi toda la música oficial se ve desde localhost y no desde 127.0.0.1.
+    function checkEmbed(videoId, origin, res) {
         if (!/^[\w-]{11}$/.test(videoId)) return fail(res, 400, 'bad video');
         var upstream = https.request({
             hostname: 'www.youtube.com',
-            path: '/embed/' + videoId + '?enablejsapi=1&origin=http://127.0.0.1:8098',
+            path: '/embed/' + videoId + '?enablejsapi=1&origin=' + origin,
             agent: agent,
-            headers: { 'User-Agent': USER_AGENT, 'Referer': 'http://127.0.0.1:8098/' }
+            headers: { 'User-Agent': USER_AGENT, 'Referer': origin + '/' }
         }, function (reply) {
             var parts = [], size = 0;
             reply.on('data', function (chunk) {
@@ -113,7 +114,7 @@
             var payload;
             try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (e) { payload = null; }
             if (!payload || typeof payload !== 'object') return fail(res, 400, 'bad json');
-            if (endpoint === 'embed') checkEmbed(String(payload.videoId), res);
+            if (endpoint === 'embed') checkEmbed(String(payload.videoId), origin, res);
             else forward(endpoint, payload, res);
         });
     });

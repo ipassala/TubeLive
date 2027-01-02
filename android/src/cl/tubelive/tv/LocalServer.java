@@ -49,7 +49,7 @@ final class LocalServer {
     private static final int MAX_PAGE = 2 * 1024 * 1024;
     private static final int TIMEOUT = 9000;
 
-    private static final Set<String> ALLOWED = new HashSet<String>(Arrays.asList("search", "browse", "player", "navigation/resolve_url"));
+    private static final Set<String> ALLOWED = new HashSet<String>(Arrays.asList("search", "browse", "player", "next", "navigation/resolve_url"));
     private static final Pattern LOCAL_ORIGIN = Pattern.compile("http://(127\\.0\\.0\\.1|localhost)(:\\d+)?");
     private static final Pattern FILE = Pattern.compile("/app/(?:[\\w-]+/)*[\\w-]+\\.(html|js|css)");
     // Lo que la app pide recibir de cada respuesta. Dentro de un texto las comillas van con \, así que no se confunde.
@@ -223,15 +223,17 @@ final class LocalServer {
         }
     }
 
-    /** El reproductor insertado dice en su propia página si el dueño del video permite usarlo. */
+    /**
+     * El reproductor insertado dice en su propia página si el dueño del video permite usarlo. Depende de la
+     * dirección de la app: casi toda la música oficial se ve desde localhost y no desde 127.0.0.1.
+     */
     private void checkEmbed(String json, String origin, OutputStream out) throws IOException {
         Matcher video = VIDEO.matcher(json);
         if (!video.find()) { fail(out, 400, "bad video", origin); return; }
         String status = "";
         try {
-            String home = "http://127.0.0.1:" + PAGE_PORT;
-            HttpURLConnection youtube = connect("https://www.youtube.com/embed/" + video.group(1) + "?enablejsapi=1&origin=" + home);
-            youtube.setRequestProperty("Referer", home + "/");
+            HttpURLConnection youtube = connect("https://www.youtube.com/embed/" + video.group(1) + "?enablejsapi=1&origin=" + origin);
+            youtube.setRequestProperty("Referer", origin + "/");
             String page = new String(drain(youtube.getInputStream(), MAX_PAGE), UTF8).replace("\\\"", "\"");
             Matcher found = PLAYABLE.matcher(page);
             if (found.find()) status = found.group(1);

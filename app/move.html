@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--
+  Hasta la 1.12.0 la app vivía en http://127.0.0.1 y ahora en http://localhost: desde ahí YouTube deja ver casi toda
+  la música oficial. app/js/store.js abre esta página en la dirección antigua, una sola vez, para recuperar
+  los temas, los favoritos y lo demás que quedó guardado en ella.
+-->
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>TubeLive</title>
+    <style>html { background: #07181b; }</style>
+    <script>
+        (function () {
+            var saved = {}, ids = ['tubelive.v1', 'tubelive.discover.v1'];
+            ids.forEach(function (key) {
+                try { saved[key] = JSON.parse(localStorage.getItem(key)); } catch (e) { }
+            });
+            // Lo que había elegido para después pesa mucho y se vuelve a buscar.
+            if (saved[ids[1]]) saved[ids[1]].next = saved[ids[1]].pools = undefined;
+            location.replace('http://localhost:' + location.port + '/app/index.html#' + encodeURIComponent(JSON.stringify(saved)));
+        })();
+    </script>
+</head>
+</html>

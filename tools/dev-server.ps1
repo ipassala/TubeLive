@@ -1,7 +1,7 @@
 # Servidor para probar TubeLive en el computador, sin instalar nada.
-#   http://127.0.0.1:8123/   sirve la app
+#   http://localhost:8123/   sirve la app
 #   http://127.0.0.1:8099/   hace de servicio local de la TV (equivale a service/service.js)
-# Abrir http://127.0.0.1:8123/app/index.html   Teclas: RePag/AvPag = CH+/CH-, Esc = Volver.
+# Abrir http://localhost:8123/app/index.html   Teclas: RePag/AvPag = CH+/CH-, Esc = Volver.
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -17,7 +17,7 @@ $handler = {
         if ($req.Url.Port -eq 8099) {
             $origin = $req.Headers['Origin']
             if ($origin -match '^http://(127\.0\.0\.1|localhost)(:\d+)?$') { $res.AddHeader('Access-Control-Allow-Origin', $origin) }
-            if ($req.HttpMethod -eq 'POST' -and $path -match '^/yt/(search|browse|player|navigation/resolve_url)$') {
+            if ($req.HttpMethod -eq 'POST' -and $path -match '^/yt/(search|browse|player|next|navigation/resolve_url)$') {
                 $endpoint = $matches[1]
                 $body = (New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json
                 $fields = if ($body.context) { $body.context.fields }
@@ -36,10 +36,11 @@ $handler = {
                 $bytes = $ms.ToArray(); $res.ContentType = 'application/json; charset=utf-8'
             } elseif ($req.HttpMethod -eq 'POST' -and $path -eq '/yt/embed') {
                 $id = ((New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd() | ConvertFrom-Json).videoId
-                if ($id -notmatch '^[\w-]{11}$') { $res.StatusCode = 400 }
+                # Lo que se deja ver depende de la dirección de la app.
+                if ($id -notmatch '^[\w-]{11}$' -or -not $res.Headers['Access-Control-Allow-Origin']) { $res.StatusCode = 400 }
                 else {
-                    $w = [Net.HttpWebRequest]::Create("https://www.youtube.com/embed/$id`?enablejsapi=1&origin=http://127.0.0.1:8123")
-                    $w.Referer = 'http://127.0.0.1:8123/'; $w.AutomaticDecompression = 'GZip'; $w.Timeout = 9000
+                    $w = [Net.HttpWebRequest]::Create("https://www.youtube.com/embed/$id`?enablejsapi=1&origin=$origin")
+                    $w.Referer = "$origin/"; $w.AutomaticDecompression = 'GZip'; $w.Timeout = 9000
                     $w.UserAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
                     $reply = $w.GetResponse()
                     $page = (New-Object IO.StreamReader($reply.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd().Replace('\"', '"'); $reply.Close()
@@ -66,10 +67,11 @@ $handler = {
 
 $pool = [RunspaceFactory]::CreateRunspacePool(1, 8); $pool.Open()
 $listener = New-Object Net.HttpListener
+$listener.Prefixes.Add('http://localhost:8123/')
 $listener.Prefixes.Add('http://127.0.0.1:8123/')
 $listener.Prefixes.Add('http://127.0.0.1:8099/')
 $listener.Start()
-Write-Host 'TubeLive en http://127.0.0.1:8123/app/index.html  (Ctrl+C para detener)'
+Write-Host 'TubeLive en http://localhost:8123/app/index.html  (Ctrl+C para detener)'
 try {
     while ($listener.IsListening) {
         $ctx = $listener.GetContext()

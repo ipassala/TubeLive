@@ -1,21 +1,25 @@
 /*
  * Aspectos. El original vive en style.css; aquí solo está lo que cambia en los demás.
- * La clase t-<tema> va en cada pantalla (.skin), no en <body>: así Configuración puede
- * mostrar varios temas a la vez. Por eso lo que hay dentro de la barra del canal se
+ * La clase t-<aspecto> va en cada pantalla (.skin), no en <body>: así Configuración puede
+ * mostrar cómo queda otro. Por eso lo que hay dentro de la barra del canal se
  * escribe siempre como ".osd.t-<tema> …".
  * Mismas reglas que style.css: sin grid, sin variables, sin gap.
  */
 
 /* =================================================== Día: claro y redondeado, para ver con sol */
 .t-dia { color: #10203f; }
-.t-dia.search, .t-dia.settings, .t-dia.notice { background: #eaf0fb; }
-.t-dia.guide { background: linear-gradient(90deg, rgba(216, 227, 248, .92) 39.4rem, rgba(247, 249, 254, .86) 39.4rem, rgba(247, 249, 254, .86) 105.4rem, rgba(234, 240, 251, .8) 105.4rem); }
+.t-dia.search, .t-dia.sheet, .t-dia.notice { background: #eaf0fb; }
+.t-dia.guide { background: linear-gradient(90deg, rgba(196, 212, 243, .96) 21.4rem, rgba(216, 227, 248, .92) 21.4rem, rgba(216, 227, 248, .92) 64rem, rgba(247, 249, 254, .86) 64rem, rgba(247, 249, 254, .86) 126rem, rgba(234, 240, 251, .8) 126rem); }
+.t-dia .sec { border-radius: 3rem; }
+.t-dia .sec.open { background: #fff; }
+.t-dia .sec.sel { background: #1f4fe0; color: #fff; }
 .t-dia.manager { background: linear-gradient(90deg, rgba(216, 227, 248, .96) 47rem, rgba(247, 249, 254, .94) 47rem, rgba(247, 249, 254, .94) 111rem, rgba(234, 240, 251, .9) 111rem); }
-.t-dia.guide h3, .t-dia.guide .row small, .t-dia.guide .ch div span, .t-dia.guide .panel-foot, .t-dia .manager-about, .t-dia .act em { color: #3d4d6e; }
+.t-dia.guide h3, .t-dia.guide .row small, .t-dia.guide .ch div span, .t-dia.guide .panel-foot, .t-dia.guide .empty, .t-dia .manager-about, .t-dia .act em { color: #3d4d6e; }
 .t-dia.guide .row.sel small, .t-dia.guide .ch.sel div span, .t-dia .act.sel em { color: #d5e0ff; }
 .t-dia.page { background: linear-gradient(90deg, #d8e3f8 47.2rem, #f7f9fe 47.2rem); }
 .t-dia.poster { background-color: #d8e3f8; }
 .t-dia.menu { background: #fff; box-shadow: 0 0 6rem rgba(16, 32, 63, .5); }
+.t-dia.picker { left: 3rem; padding: 0 1.8rem; background: #fff; border-radius: 3.6rem; box-shadow: 0 1.4rem 5rem rgba(8, 18, 40, .45); }
 .t-dia.prompt, .t-dia .card { background: #fff; border-radius: 4rem; box-shadow: 0 2rem 8rem rgba(16, 32, 63, .5); }
 .t-dia.dial { background: #fff; color: #1f4fe0; border-radius: 3rem; }
 .t-dia.toast { background: #10203f; color: #fff; border-radius: 4rem; }
@@ -24,7 +28,6 @@
 .t-dia .ch > b, .t-dia .action, .t-dia .help-row b { color: #1f4fe0; }
 .t-dia .row { border-radius: 3.4rem; }
 .t-dia .ch { border-radius: 5.2rem; }
-.t-dia .row.theme { border-radius: 3rem; }
 .t-dia .theme-shot { border-radius: 2rem; }
 .t-dia .row.open { background: #fff; }
 .t-dia .row.sel { background: #1f4fe0; }
@@ -55,6 +58,10 @@
 .osd.t-dia .osd-keys b { background: #e3ebfa; color: #10203f; border-radius: 2rem; }
 .osd.t-dia .btn { background: #e3ebfa; border-radius: 3rem; }
 .osd.t-dia .btn .hole { stroke: #e3ebfa; }
+.osd.t-dia .quick { left: 3rem; }
+.osd.t-dia .where { right: 3rem; border-radius: 3rem; }
+.osd.t-dia .quick .btn, .osd.t-dia .where { background: #fff; box-shadow: 0 .6rem 2.4rem rgba(8, 18, 40, .4); }
+.t-dia.toast { right: 3rem; }
 .osd.t-dia .btn.sel { background: #1f4fe0; color: #fff; }
 .osd.t-dia .btn.sel .hole { stroke: #1f4fe0; }
 .osd.t-dia .vcard { border-radius: 2rem; }
@@ -80,4 +87,9 @@
 .osd.t-cristal .osd-meta i { background: #1d2b4a; }
 .osd.t-cristal .line { background: rgba(16, 32, 63, .28); }
 .osd.t-cristal .btn, .osd.t-cristal .osd-keys b { background: rgba(255, 255, 255, .62); }
+.osd.t-cristal .quick .btn, .osd.t-cristal .where { background: rgba(255, 255, 255, .76); box-shadow: none; }
+.osd.t-cristal .quick .btn.sel { background: #1f4fe0; }
+.t-cristal.picker { background: rgba(255, 255, 255, .86); box-shadow: none; }
+.t-cristal.picker h3, .t-cristal.picker .row small { color: #1d2b4a; }
+.t-cristal.picker .row.sel small { color: #d5e0ff; }
 .osd.t-cristal .btn .hole { stroke: #e6ebf5; }

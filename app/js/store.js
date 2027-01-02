@@ -1,5 +1,5 @@
 /*
- * Favoritos, temas propios, cambios a los incluidos, su orden, las últimas búsquedas, el aspecto y el último canal visto. Se guardan en la TV (localStorage).
+ * Favoritos, listas propias, cambios a las incluidas, su orden, las últimas búsquedas, el aspecto y el último canal visto. Se guardan en la TV (localStorage).
  */
 (function () {
     'use strict';
@@ -9,6 +9,9 @@
     var CACHE_KEY = 'tubelive.cache.v1';
     var BLOCKED_KEY = 'tubelive.blocked.v1';
     var EDGES_KEY = 'tubelive.edges.v1';
+    var MOVED_KEY = 'tubelive.moved';
+    // Lo que recuerda cada sección de Descubrir (ver surprise.js).
+    var SURPRISES_KEYS = { canales: 'tubelive.discover.v1', musica: 'tubelive.music.v1' };
     var FAV = 'favoritos';
 
     function read(key, fallback) {
@@ -18,15 +21,33 @@
         try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
     }
 
+    /*
+     * La 1.13.0 cambió la dirección de la app, de 127.0.0.1 a localhost, y lo guardado no se comparte entre una
+     * y otra. La primera vez va a buscarlo: app/move.html, abierta en la antigua, lo lee y vuelve con ello.
+     */
+    function bringOld() {
+        var found = location.hash.slice(1);
+        if (location.hostname !== 'localhost' || read(MOVED_KEY, 0)) return;
+        if (!found) {
+            TL.moving = true;
+            return location.replace('http://127.0.0.1:' + location.port + '/app/move.html');
+        }
+        try { found = JSON.parse(decodeURIComponent(found)); } catch (e) { found = {}; }
+        Object.keys(found).forEach(function (key) { if (found[key]) write(key, found[key]); });
+        write(MOVED_KEY, 1);
+        history.replaceState(null, '', location.pathname + location.search);
+    }
+    bringOld();
+
     var data = read(KEY, {});
     data.fav = data.fav || [];
     data.lists = data.lists || [];
     data.last = data.last || null;
-    data.hidden = data.hidden || {};    // temas que el usuario no quiere ver
-    data.order = data.order || [];      // orden de los temas, si lo cambió
-    data.edits = data.edits || {};      // temas incluidos que cambió: id -> {name, channels}
+    data.hidden = data.hidden || {};    // listas que el usuario no quiere ver
+    data.order = data.order || [];      // orden de las listas, si lo cambió
+    data.edits = data.edits || {};      // listas incluidas que cambió: id -> {name, channels}
 
-    var together = null;                // todos los temas ya ordenados, hasta el próximo cambio
+    var together = null;                // todas las listas ya ordenadas, hasta el próximo cambio
     function save() { together = null; return write(KEY, data); }
 
     function same(a, b) {
@@ -39,8 +60,8 @@
     function find(lists, id) { return lists.filter(function (l) { return l.id === id; })[0]; }
 
     /*
-     * La 1.8.0 juntó temas. Cada uno de estos reúne los que nombra adentro, con los canales que traían:
-     * las 4 letras que siguen a "UC". Con eso se conserva lo que el usuario había cambiado en ellos
+     * La 1.8.0 juntó listas. Cada una de estas reúne las que nombra adentro, con los canales que traían:
+     * las 4 letras que siguen a "UC". Con eso se conserva lo que el usuario había cambiado en ellas
      * (agregados, quitados y orden) y el canal que estaba viendo.
      */
     var JOINED = {
@@ -88,12 +109,48 @@
         if (touched) data.edits[target].channels = all;
         if (last) data.last = { list: target, i: Math.max(0, (touched ? all : now.channels).map(code).indexOf(seen)) };
     }
+
+    /*
+     * Canales que la 1.14.0 sumó a listas que ya venían, por esas mismas 4 letras. De una lista que el usuario
+     * cambió se guarda una copia, así que ahí se agregan aparte, una sola vez y junto a su vecino de siempre.
+     * El canal que estaba viendo sigue siendo el mismo, aunque cambie de número.
+     */
+    var ADDED = {
+        'chile': 'd4D3 LgzQ -3PC QLo3',
+        'chile-radios': '49Mw rdbO',
+        'chile-podcasts': 'i9sB',
+        'peliculas': 'D4Cu L8Ni',
+        'documentales': 'frd3',
+        'dibujos': 'Neq3 rreH K1i2 8wrb',
+        'humor': 'kAGr',
+        'deportes': 'xNDM',
+        'musica': 'VPpw X_j6 6CuL oxg3 G7Aa StBf 3I2G 6Tfc eLPm PKT_ GBpx nOxa FZ75 J6td',
+        'animales': 'PIvT'
+    };
+    function include(target) {
+        var now = find(TL.PRESETS, target).channels, mine = (data.edits[target] || {}).channels;
+        var last = data.last && data.last.list === target ? data.last : null, seen;
+        function known(e) { return ADDED[target].split(' ').indexOf(code(e)) < 0; }
+
+        if (last) seen = (mine || now.filter(known))[last.i];
+        if (mine) now.forEach(function (e, i) {
+            if (known(e) || indexOf(mine, e) >= 0) return;
+            var before = i ? indexOf(mine, now[i - 1]) : -1;
+            mine.splice(i && before < 0 ? mine.length : before + 1, 0, copyOf(e));
+        });
+        if (seen) last.i = Math.max(0, indexOf(mine || now, seen));
+    }
+    if (!data.added) {
+        // Los que se juntan recién ahora ya reciben lo nuevo en join.
+        Object.keys(ADDED).forEach(function (target) { if (data.joined || !JOINED[target]) include(target); });
+        data.added = 1;
+    }
     if (!data.joined) {
         Object.keys(JOINED).forEach(function (target) { join(target, JOINED[target]); });
         data.joined = 1;
     }
 
-    // Todos los temas en un solo orden, sin distinguir quién los hizo. Los que agregue una versión
+    // Todas las listas en un solo orden, sin distinguir quién las hizo. Las que agregue una versión
     // nueva quedan junto a su vecino de siempre.
     function allLists() { return together || (together = gather()); }
     function gather() {
@@ -118,7 +175,7 @@
         ['m', 'v', 't', 'only'].forEach(function (k) { if (entry[k]) copy[k] = entry[k]; });
         return copy;
     }
-    // Canales de un tema para cambiarlos. De uno incluido se cambia una copia: así se puede volver al original.
+    // Canales de una lista para cambiarlos. De una incluida se cambia una copia: así se puede volver al original.
     function channelsOf(listId) {
         if (listId === FAV) return data.fav;
         var mine = find(data.lists, listId), original = find(TL.PRESETS, listId);
@@ -196,7 +253,7 @@
             delete data.hidden[listId];
             save();
         },
-        // Deja un tema incluido como venía.
+        // Deja una lista incluida como venía.
         restoreList: function (listId) { delete data.edits[listId]; save(); },
 
         // Lo último que se buscó, de lo más nuevo a lo más antiguo.
@@ -252,6 +309,11 @@
             var ids = read(BLOCKED_KEY, []);
             if (ids.indexOf(videoId) < 0) write(BLOCKED_KEY, ids.concat(videoId).slice(-400));
         },
+        loadSurprises: function (id) { return read(SURPRISES_KEYS[id], {}); },
+        saveSurprises: function (id, memory) { return write(SURPRISES_KEYS[id], memory); },
+        // Si Descubrir se salta lo hecho con IA. Viene encendido.
+        noAI: function () { return !data.ai; },
+        setNoAI: function (yes) { data.ai = yes ? 0 : 1; save(); },
         // Por dónde iba cada vivo (ver player.js), solo de los últimos que se vieron.
         loadEdges: function () { return read(EDGES_KEY, {}); },
         saveEdge: function (videoId, edge) {

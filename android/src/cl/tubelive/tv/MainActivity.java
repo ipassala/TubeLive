@@ -31,7 +31,10 @@ import java.io.InputStream;
  * del control. La página habla con esta clase por window.TubeLiveAndroid.
  */
 public final class MainActivity extends Activity {
-    private static final String HOME = "http://127.0.0.1:" + LocalServer.PAGE_PORT + "/";
+    /** Desde localhost YouTube deja ver casi toda la música oficial; desde 127.0.0.1, casi nada. */
+    private static final String HOME = "http://localhost:" + LocalServer.PAGE_PORT + "/";
+    /** La dirección hasta la 1.12.0: ahí quedó lo guardado (app/move.html), y sirve si el equipo no conoce localhost. */
+    private static final String OLD_HOME = "http://127.0.0.1:" + LocalServer.PAGE_PORT + "/";
     private static final int BACK = 10009;
     /** Al mantener una tecla, cada cuánto se repite. Android lo hace cada 50 ms, demasiado rápido para una lista. */
     private static final int REPEAT_MS = 110;
@@ -117,7 +120,12 @@ public final class MainActivity extends Activity {
         });
         view.setWebViewClient(new WebViewClient() {
             @SuppressWarnings("deprecation") // la versión nueva no existe en Android 6 y anteriores
-            @Override public boolean shouldOverrideUrlLoading(WebView from, String url) { return !url.startsWith(HOME); }
+            @Override public boolean shouldOverrideUrlLoading(WebView from, String url) { return !url.startsWith(HOME) && !url.startsWith(OLD_HOME); }
+
+            @SuppressWarnings("deprecation") // ídem; esta solo avisa de la página misma, y no de lo que hay en ella
+            @Override public void onReceivedError(WebView from, int code, String why, String url) {
+                if (url != null && url.startsWith(HOME)) from.loadUrl(OLD_HOME + "app/index.html");
+            }
 
             // Al equipo le faltó memoria y cerró la página: se arma de nuevo, salvo que se repita enseguida.
             @TargetApi(26)

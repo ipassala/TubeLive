@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Arranque de TubeLive como app independiente (.wgt). Hace lo que haría TizenBrew:
-  registra las teclas, inicia el servicio y abre la app en http://127.0.0.1.
+  registra las teclas, inicia el servicio y abre la app en http://localhost.
   La app no puede abrirse directo desde el paquete: YouTube rechaza páginas file:// (error 153).
 -->
 <html lang="es">
@@ -20,7 +20,8 @@
     <script>
         (function () {
             'use strict';
-            var BASE = 'http://127.0.0.1:8098';
+            // Desde localhost YouTube deja ver casi toda la música oficial. La otra es por si la TV no lo conoce.
+            var BASE = 'http://localhost:8098', SPARE = 'http://127.0.0.1:8098';
             var SERVICE = 'TubeLiveCL.Servicio';
             var KEYS = [/*KEYS*/]; // las completa tools/build-wgt.ps1 desde package.json
             var LIMIT = 20000, RELAUNCH = 6000;
@@ -47,21 +48,32 @@
                 say('No pude iniciar TubeLive (' + reason + '). Pulsa OK para reintentar.');
             }
 
-            function ping(cb) {
+            function ask(base, cb) {
                 var xhr = new XMLHttpRequest(), done = false;
                 function finish(ok) { if (!done) { done = true; cb(ok); } }
-                xhr.open('GET', BASE + '/ping?' + Date.now());
+                xhr.open('GET', base + '/ping?' + Date.now());
                 xhr.timeout = 2000;
                 xhr.onload = function () { finish(xhr.responseText === 'tubelive'); };
                 xhr.onerror = xhr.ontimeout = function () { finish(false); };
                 xhr.send();
             }
+            // cb(dirección en que responde el servicio), o cb('') si no responde.
+            function ping(cb) {
+                ask(BASE, function (ok) {
+                    if (ok) return cb(BASE);
+                    ask(SPARE, function (ok) {
+                        if (!ok) return cb('');
+                        // Pudo haber partido recién, entre una pregunta y otra.
+                        ask(BASE, function (ok) { cb(ok ? BASE : SPARE); });
+                    });
+                });
+            }
 
             function wait() {
-                ping(function (ok) {
-                    if (ok) {
+                ping(function (base) {
+                    if (base) {
                         try { sessionStorage.setItem('opened', '1'); } catch (e) { }
-                        location.href = BASE + '/app/index.html';
+                        location.href = base + '/app/index.html';
                         return;
                     }
                     if (failed) return;
@@ -86,7 +98,7 @@
 
             // La app vuelve atrás en el historial hasta esta página para salir, y también si la TV
             // detuvo el servicio mientras estaba en segundo plano: entonces se parte de nuevo.
-            function back() { ping(function (ok) { if (ok) exit(); else start(); }); }
+            function back() { ping(function (base) { if (base) exit(); else start(); }); }
             window.addEventListener('pageshow', function (ev) { if (ev.persisted) back(); });
             var opened = false;
             try { opened = !!sessionStorage.getItem('opened'); } catch (e) { }

@@ -18,7 +18,10 @@
         <div id="notice-text" class="notice-text"></div>
     </div>
 
+    <!-- La barra del canal y, en lo alto, sus botones sueltos y en qué se está: aparecen y se van con ella. -->
     <div id="osd" class="osd skin hidden">
+        <div id="quick" class="quick"></div>
+        <div id="osd-where" class="where"></div>
         <div class="osd-main">
             <div id="osd-meta" class="osd-meta"></div>
             <div class="osd-top">
@@ -39,11 +42,18 @@
         </div>
     </div>
 
+    <!-- Selector de lista o tema: se despliega bajo su botón, sobre el video. -->
+    <div id="picker" class="picker skin hidden"><div class="viewport"><div class="scroll"></div></div></div>
+
     <div id="dial" class="dial skin hidden"></div>
 
-    <div id="guide" class="guide skin hidden">
-        <div id="guide-lists" class="guide-lists"><div class="scroll"></div></div>
-        <div id="guide-channels" class="guide-channels">
+    <div id="guide" class="guide guide-menu skin hidden">
+        <div id="guide-sections" class="guide-sections"></div>
+        <div id="guide-options" class="guide-options">
+            <div class="panel-head"></div>
+            <div class="viewport"><div class="scroll"></div></div>
+        </div>
+        <div id="guide-rows" class="guide-rows">
             <div class="panel-head"></div>
             <div class="viewport"><div class="scroll"></div></div>
         </div>
@@ -51,8 +61,8 @@
             <div class="panel-head"></div>
             <div id="guide-now" class="guide-now"></div>
             <div class="viewport"><div class="scroll"></div></div>
-            <div id="guide-foot" class="panel-foot"></div>
         </div>
+        <div id="guide-foot" class="panel-foot guide-foot"></div>
     </div>
 
     <!-- Ficha de un canal: en vivo, últimos videos, programas y opciones. -->
@@ -65,10 +75,10 @@
         </div>
     </div>
 
-    <!-- Administrador de temas: cuáles hay, qué hacer con el señalado y sus canales. -->
+    <!-- Administrador de listas: cuáles hay, qué hacer con la señalada y sus canales. -->
     <div id="manager" class="guide manager skin hidden">
         <div id="manager-lists" class="manager-lists">
-            <div class="panel-head">Temas</div>
+            <div class="panel-head">Mis listas</div>
             <div class="viewport"><div class="scroll"></div></div>
         </div>
         <div id="manager-actions" class="manager-actions">
@@ -83,7 +93,7 @@
         <div class="panel-foot"></div>
     </div>
 
-    <div id="proposal" class="settings sheet skin hidden">
+    <div id="proposal" class="sheet skin hidden">
         <div class="panel-head"></div>
         <div id="proposal-text" class="sheet-text"></div>
         <div class="viewport"><div class="scroll"></div></div>
@@ -112,15 +122,6 @@
         <div id="prompt-hint" class="panel-foot"></div>
     </div>
 
-    <div id="settings" class="settings skin hidden">
-        <div class="panel-head">Configuración</div>
-        <h3>Aspecto</h3>
-        <div id="themes" class="themes"></div>
-        <h3>Cambio automático</h3>
-        <div id="settings-rows" class="settings-rows"></div>
-        <div id="settings-foot" class="panel-foot"></div>
-    </div>
-
     <div id="help" class="help skin hidden"></div>
     <div id="toast" class="toast skin hidden"></div>
     <!-- Pantalla apagada: negro sobre todo lo demás, y el sonido sigue. -->
@@ -131,6 +132,8 @@
     <script src="js/themes.js"></script>
     <script src="js/youtube.js"></script>
     <script src="js/discover.js"></script>
+    <script src="js/surprise.js"></script>
+    <script src="js/music.js"></script>
     <script src="js/player.js"></script>
     <script src="js/icons.js"></script>
     <script src="js/app.js"></script>

@@ -1,7 +1,7 @@
 {
   "name": "tubelive",
   "appName": "TubeLive",
-  "version": "1.11.0",
+  "version": "1.16.0",
   "description": "Zapping de canales en vivo de YouTube con el control remoto. Listas temáticas, favoritos y listas propias.",
   "packageType": "app",
   "appPath": "app/index.html",

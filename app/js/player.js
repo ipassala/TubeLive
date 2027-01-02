@@ -247,8 +247,10 @@
     var HEIGHTS = { large: 270, hd720: 600, hd1080: 1080, hd1440: 1440, hd2160: 2160 };
     var cap = '';           // máximo elegido, o vacío si decide YouTube
 
+    // Cuánto se estira lo que dibuja YouTube, o 0 si está de su tamaño.
+    function zoomed() { return cap ? window.innerHeight / HEIGHTS[cap] : 0; }
     function fit() {
-        var style = document.getElementById('stage').style, zoom = cap ? window.innerHeight / HEIGHTS[cap] : 0;
+        var style = document.getElementById('stage').style, zoom = zoomed();
         style.width = zoom ? window.innerWidth / zoom + 'px' : '';
         style.height = zoom ? HEIGHTS[cap] + 'px' : '';
         style.transform = zoom ? 'scale(' + zoom + ')' : '';
@@ -425,6 +427,8 @@
             return captionsInfo();
         },
         // level: 'large', 'hd720', 'hd1080'… o vacío para que decida YouTube.
+        // Cuántos píxeles de la página ocupa uno del reproductor.
+        zoom: function () { return zoomed() || 1; },
         setQuality: function (level) {
             level = HEIGHTS[level] ? level : '';
             if (level === cap) return;

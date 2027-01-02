@@ -1,5 +1,5 @@
 /*
- * Sirve la app en http://127.0.0.1:8098 cuando TubeLive se instala como .wgt.
+ * Sirve la app en http://localhost:8098 cuando TubeLive se instala como .wgt.
  * tools/build-wgt.ps1 une este archivo con service/service.js y define FILES con el contenido
  * de la carpeta app, para no depender de rutas del paquete dentro de la TV.
  */
